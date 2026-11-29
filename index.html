@@ -332,7 +332,9 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     month: { label: '月', long: 'ヶ月', per: '1ヶ月' },
   };
   const SRC_UNITS = { min: { label: '分', m: 1 }, hour: { label: '時間', m: 60 }, day: { label: '日', m: null } };
-  const STORE_KEY = 'product-leadtime-dashboard-v1';
+  // 保存キー。v1 に残っている古いデータ（材料機能より前の版など）は読まず、初回はサンプルで始める
+  const STORE_KEY = 'product-leadtime-dashboard-v2';
+  const THEME_KEY = 'product-leadtime-dashboard-v1-theme';   // テーマは従来のキーを継続
   // 品番の既定色（青・黄・アクア・橙・紫・桃・緑・茶・灰・紺）。赤は「重複」の警告色なので既定では使わない
   const PALETTE = ['#257de0', '#f2a600', '#00b894', '#f47230', '#6a4ce2', '#ee7fac', '#008a17', '#8d6e63', '#78909c', '#283593'];
   // 背景色に合わせて文字色（黒／白）を選ぶ
@@ -653,9 +655,9 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     const root = document.documentElement;
     const isDark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
     root.dataset.theme = isDark ? 'light' : 'dark';
-    try { localStorage.setItem(STORE_KEY + '-theme', root.dataset.theme); } catch(e) {}
+    try { localStorage.setItem(THEME_KEY, root.dataset.theme); } catch(e) {}
   });
-  try { const th = localStorage.getItem(STORE_KEY + '-theme'); if (th) document.documentElement.dataset.theme = th; } catch(e) {}
+  try { const th = localStorage.getItem(THEME_KEY); if (th) document.documentElement.dataset.theme = th; } catch(e) {}
 
   // ================= ライン別スケジュール =================
   const WD = ['日','月','火','水','木','金','土'];
