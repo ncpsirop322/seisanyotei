@@ -4,7 +4,7 @@
 
 | ファイル | 内容 |
 |---|---|
-| `Production_Schedule.html` | 最新版（GitHubに公開するときは、このファイルを `index.html` として置く） |
+| `Production_Schedule.html` | 最新版（GitHub Pages：https://ncpsirop322.github.io/seisanyotei/Production_Schedule.html） |
 | `CHANGELOG.md` | 変更履歴（このファイル。新しい版を上に追記する） |
 | `versions/Production_Schedule_<版>.html` | 各版の保管用コピー（変更しない） |
 | `versions/Production_Schedule_<版>.md` | その版の変更点の説明 |
