@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="version" content="0.0.0.0">
 <title>生産スケジュール</title>
 <style>
 /* ---- Material Design 3 風トークン ---- */
@@ -61,6 +62,7 @@ svg.i{width:18px;height:18px;fill:currentColor;flex:none}
 .appbar h1{font-size:20px;font-weight:500;margin:0;line-height:1.3}
 .appbar .sub{font-size:12px;color:var(--text-secondary);margin:2px 0 0}
 .appbar .spacer{flex:1}
+.appbar .ver{font-size:11px;font-weight:500;color:var(--text-secondary);background:var(--surface-2);border-radius:8px;padding:2px 8px;font-variant-numeric:tabular-nums}
 
 .wrap{max-width:1440px;margin:0 auto;padding:24px;display:flex;flex-direction:column;gap:24px}
 .card{background:var(--surface-1);border-radius:16px;padding:20px 24px;box-shadow:var(--e1)}
@@ -236,6 +238,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     <p class="sub">所要時間 ＝ 流動メーター数（作業ごと） ÷ 1分当たりメーター数（品番ごと） × 数量　／　ライン別の時間帯・重複・補充タイミングを確認</p>
   </div>
   <div class="spacer"></div>
+  <span class="ver" id="appVer" title="バージョン（メジャー.マイナー.ビルド.リビジョン）"></span>
   <button class="icon-btn" id="themeBtn" title="ライト／ダーク切替" aria-label="ライト／ダーク切替"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 16V5a7 7 0 0 1 0 14z"/></svg></button>
 </div></header>
 <div class="wrap">
@@ -325,6 +328,8 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
 
 <script>
 (() => {
+  const APP_VERSION = '0.0.0.0';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
+  document.getElementById('appVer').textContent = 'v' + APP_VERSION;
   const UNITS = {
     hour:  { label: '時', long: '時間', per: '1時間' },
     day:   { label: '日', long: '日',   per: '1日'  },
