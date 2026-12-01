@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="0.8.0.2">
+<meta name="version" content="0.8.0.3">
 <title>生産スケジュール</title>
 <style>
 /* ---- Material Design 3 風トークン ---- */
@@ -103,6 +103,38 @@ svg.i{width:18px;height:18px;fill:currentColor;flex:none}
 .tile-note b{color:var(--text-primary);font-weight:600}
 .tile-note .warn{color:var(--critical);font-weight:600}
 .tile-foot{margin-top:auto;display:flex;justify-content:flex-end;color:var(--primary);font-weight:500;font-size:14px;gap:4px;align-items:center}
+
+/* ライン別 生産スケジュール：画面いっぱい・大きめの表示（v0.8.0.3） */
+.wrap.wide{max-width:none}
+.wrap.wide #schedCard{padding:24px;font-size:15px}
+.wrap.wide #schedCard .card-head h2{font-size:22px}
+.wrap.wide #schedCard .card-head .count{font-size:13px}
+.wrap.wide #schedCard .lines-edit .lbl{font-size:13px}
+.wrap.wide #schedCard .chip{height:42px}
+.wrap.wide #schedCard .chip input{font-size:15px;width:110px}
+.wrap.wide #schedCard .seg{height:44px}
+.wrap.wide #schedCard .seg button{font-size:15px;padding:0 20px}
+.wrap.wide #schedCard .alertbox,.wrap.wide #schedCard .okbox,.wrap.wide #schedCard .infobox{font-size:15px;padding:12px 18px}
+.wrap.wide #schedCard .legend{font-size:13px}
+.wrap.wide #schedCard .grange{font-size:16px}
+.wrap.wide #sched{font-size:15px}
+.wrap.wide #sched th{font-size:13px;height:52px}
+.wrap.wide #sched tbody tr:not(.lgroup):not(.lempty){height:66px}
+.wrap.wide #sched input,.wrap.wide #sched select{height:42px;font-size:15px}
+.wrap.wide #sched input[type=number]{width:70px}
+.wrap.wide #sched input[type=datetime-local]{max-width:184px}
+.wrap.wide #sched td.result b,.wrap.wide #sched .mval b{font-size:17px}
+.wrap.wide #sched .sub2{font-size:12px}
+.wrap.wide #sched td.when{font-size:15px;min-width:130px}
+.wrap.wide #sched .mat-cell{font-size:13px;min-width:100px;max-width:190px}
+.wrap.wide #sched .badge{height:32px;font-size:13px;padding:0 12px}
+.wrap.wide #sched .lg-name{font-size:16px}
+.wrap.wide #sched .lg .count{font-size:13px}
+.wrap.wide #sched tr.lgroup td{padding:8px 10px 8px 14px}
+.wrap.wide #sched .btn.sm{height:36px;font-size:14px}
+.wrap.wide #sched .tbd-btn{height:38px;min-width:150px;max-width:184px;font-size:14px}
+.wrap.wide #schedCard .row-actions .btn{height:44px;font-size:15px}
+.wrap.wide #schedCard .hint{font-size:13px}
 
 /* 狭い画面：レールを下部のナビゲーションバーにする */
 @media (max-width: 720px){
@@ -411,7 +443,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
       <li>1分当たり(m/分)とガントの色は<b>製品マスターで品番ごとに設定</b>します（色見本をクリックで変更）。</li>
       <li>▼補充タイミングは、マスターの「補充間隔」ぶん稼働するごとに表示します（ラインは止めず、終了時刻にも影響しません）。</li>
       <li>作業はラインごとの「このラインに作業を追加」で追加します（下の「作業を追加」は最も早く空くラインに追加）。<b>開始は「未定」</b>で入り、「未定」を押すとそのラインの最後の作業の終了時刻が入ります（✕で未定に戻せます）。</li>
-      <li>開始が未定の作業は、所要時間だけを表示し、ガント・重複・補充・材料作成計画には含めません。</li>
+      <li>開始が未定の作業は、所要時間だけを表示し、ガント・重複・補充には含めません（材料作成計画では「#未定」のロットとして数えます）。</li>
     </ul></div>
   </section>
   </div>
@@ -501,7 +533,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
 
 <script>
 (() => {
-  const APP_VERSION = '0.8.0.2';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
+  const APP_VERSION = '0.8.0.3';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
   document.getElementById('appVer').textContent = 'v' + APP_VERSION;
   const UNITS = {
     hour:  { label: '時', long: '時間', per: '1時間' },
@@ -1339,6 +1371,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
   function applyPage(){
     const pg = curPage();
     document.querySelectorAll('.page').forEach(el => el.classList.toggle('active', el.dataset.page === pg));
+    document.querySelector('main.wrap').classList.toggle('wide', pg === 'schedule');   // スケジュールは画面の横幅いっぱいに大きく表示
     document.querySelectorAll('[data-nav]').forEach(a => { if (a.dataset.nav === pg) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     document.title = pg === 'home' ? '生産スケジュール' : `${PAGES[pg]} | 生産スケジュール`;
     document.getElementById('tip').style.display = 'none';
