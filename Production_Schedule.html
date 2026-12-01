@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="0.5.0.0">
+<meta name="version" content="0.5.1.0">
 <title>生産スケジュール</title>
 <style>
 /* ---- Material Design 3 風トークン ---- */
@@ -477,7 +477,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
 
 <script>
 (() => {
-  const APP_VERSION = '0.5.0.0';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
+  const APP_VERSION = '0.5.1.0';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
   document.getElementById('appVer').textContent = 'v' + APP_VERSION;
   const UNITS = {
     hour:  { label: '時', long: '時間', per: '1時間' },
@@ -506,6 +506,9 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
   // 材料の既定色（濃い青緑・濃い紫・オリーブ・こげ茶・青灰・からし・深緑・藍）。品番の既定色（PALETTE）・重複の赤と見分けやすい色
   const MAT_PALETTE = ['#00727d', '#7b1fa2', '#4a7a25', '#5d4037', '#455a64', '#827717', '#00695c', '#4527a0'];
   const matColor = m => (m && m.color) || MAT_PALETTE[0];
+  // 材料の最初の色：その材料を使っている品番（製品マスターで先にあるもの）の色。使っている品番が無ければ MAT_PALETTE から
+  const defaultMatColor = (code, i, products) => { const p = (products || []).find(v => v.matCode && v.matCode === code && /^#[0-9a-f]{6}$/i.test(v.color || ''));
+    return p ? p.color : MAT_PALETTE[i % MAT_PALETTE.length]; };
   const kgPerUnit = m => m && m.unit === 'g' ? 0.001 : 1;   // 材料の単位1つが何kgか（1m当たり使用量 kg/m → 材料の単位へ換算）
   const ICONS = {"add": "M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z", "del": "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z", "close": "M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z", "prev": "M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z", "next": "M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z", "today": "M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11zM7 11h5v5H7z", "theme": "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 16V5a7 7 0 0 1 0 14z", "warn": "M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z", "ok": "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z", "pack": "M3 5h2V3c-1.1 0-2 .9-2 2zm0 8h2v-2H3v2zm4 8h2v-2H7v2zM3 9h2V7H3v2zm10-6h-2v2h2V3zm6 0v2h2c0-1.1-.9-2-2-2zM5 21v-2H3c0 1.1.9 2 2 2zm-2-4h2v-2H3v2zM9 3H7v2h2V3zm2 18h2v-2h-2v2zm8-8h2v-2h-2v2zm0 8c1.1 0 2-.9 2-2h-2v2zm0-12h2V7h-2v2zm0 8h2v-2h-2v2zm-4 4h2v-2h-2v2zm0-16h2V3h-2v2zM7 17h10V7H7v10z", "down": "M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z", "up": "M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z", "reset": "M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z", "line": "M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z", "gantt": "M3 4h10v3H3zm4 6.5h12v3H7zM5 17h9v3H5z"};
   Object.assign(ICONS, {
@@ -524,10 +527,11 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
       { code: 'P-002', name: '制御盤 B型',     mpm: 0.9, color: '#f2a600', refill: 1,  refillUnit: 'hour', matCode: 'M-02', usage: 0.069 },
       { code: 'P-003', name: 'センサーユニット', mpm: 0.3, color: '#00b894', refill: 40, refillUnit: 'min',  matCode: 'M-03', usage: 0.3 },
     ],
-    materials: [   // unit＝1ロットの量の単位（kg/g）、shelf＝使用期限（日）
-      { code: 'M-01', name: '材料A', unit: 'kg', lotSize: 25, rest: 12, restUnit: 'hour', shelf: 14, color: '#00727d' },
-      { code: 'M-02', name: '材料B', unit: 'kg', lotSize: 12, rest: 0,  restUnit: 'none', shelf: 5,  color: '#7b1fa2' },
-      { code: 'M-03', name: '材料C', unit: 'kg', lotSize: 40, rest: 0,  restUnit: 'none', shelf: 7,  color: '#4a7a25' },
+    matColorFromProduct: true,   // 材料の最初の色を品番の色にした版（移行の判定用）
+    materials: [   // unit＝1ロットの量の単位（kg/g）、shelf＝使用期限（日）、color＝使っている品番の色
+      { code: 'M-01', name: '材料A', unit: 'kg', lotSize: 25, rest: 12, restUnit: 'hour', shelf: 14, color: '#257de0' },
+      { code: 'M-02', name: '材料B', unit: 'kg', lotSize: 12, rest: 0,  restUnit: 'none', shelf: 5,  color: '#f2a600' },
+      { code: 'M-03', name: '材料C', unit: 'kg', lotSize: 40, rest: 0,  restUnit: 'none', shelf: 7,  color: '#00b894' },
     ],
     lines: [ { id: 'L1', name: 'ラインA', place: '' }, { id: 'L2', name: 'ラインB', place: 'ラインB・C' }, { id: 'L3', name: 'ラインC', place: 'ラインB・C' } ],   // place＝材料の作成場所
     schedule: [
@@ -587,7 +591,13 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
           // 材料の単位は kg / g のどちらか（1m当たり使用量は kg/m で入力し、この単位に換算する）
           if (m.unit !== 'g') m.unit = 'kg';
         });
-        s.materials.forEach((m, i) => { if (!/^#[0-9a-f]{6}$/i.test(m.color || '')) m.color = MAT_PALETTE[i % MAT_PALETTE.length]; });   // 材料の色（週間ボードのカード）
+        // 材料の色（週間ボードのカード）：未設定なら、使っている品番の色。
+        // v0.5.0.0 で自動で付けた既定色（MAT_PALETTE の順番どおりの色）のままの材料も、品番の色に置き換える（自分で変えた色はそのまま）
+        s.materials.forEach((m, i) => {
+          if (!/^#[0-9a-f]{6}$/i.test(m.color || '')) m.color = defaultMatColor(m.code, i, s.products);
+          else if (!s.matColorFromProduct && m.color.toLowerCase() === MAT_PALETTE[i % MAT_PALETTE.length]) m.color = defaultMatColor(m.code, i, s.products);
+        });
+        s.matColorFromProduct = true;
         return s;
       } }
     } catch(e) {}
@@ -788,7 +798,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
   document.getElementById('addMat').addEventListener('click', () => {
     let n = state.materials.length + 1, code;
     do { code = 'M-' + String(n++).padStart(2, '0'); } while (state.materials.some(m => m.code === code));
-    state.materials.push({ code, name: '新規材料', unit: 'kg', lotSize: '', rest: 0, restUnit: 'none', shelf: 0, color: MAT_PALETTE[state.materials.length % MAT_PALETTE.length] });
+    state.materials.push({ code, name: '新規材料', unit: 'kg', lotSize: '', rest: 0, restUnit: 'none', shelf: 0, color: defaultMatColor(code, state.materials.length, state.products) });
     save(); render();
     const inp = matBody.querySelector('tr:last-child input[data-f="name"]'); if (inp) inp.select();
   });
@@ -816,7 +826,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
         lotSize: parseFloat(at(r, 'lot')) > 0 ? parseFloat(at(r, 'lot')) : '',
         rest: restUnit === 'none' ? 0 : rest, restUnit, shelf: +shelf.toPrecision(6),
         // 色：CSVに無ければ同じコードの既存の材料の色、それも無ければ既定色
-        color: /^#[0-9a-f]{6}$/i.test(at(r, 'color')) ? at(r, 'color') : ((state.materials.find(x => x.code === at(r, 'code')) || {}).color || MAT_PALETTE[i % MAT_PALETTE.length]) };
+        color: /^#[0-9a-f]{6}$/i.test(at(r, 'color')) ? at(r, 'color') : ((state.materials.find(x => x.code === at(r, 'code')) || {}).color || defaultMatColor(at(r, 'code'), i, state.products)) };
     }).filter(m => m.code && !seen.has(m.code) && seen.add(m.code));
     if (mats.length) { state.materials = mats; save(); render(); }
     else document.getElementById('matCount').textContent = '⚠ CSVから材料を読み込めませんでした';
