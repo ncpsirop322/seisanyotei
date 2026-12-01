@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="0.8.0.3">
+<meta name="version" content="0.9.0.0">
 <title>生産スケジュール</title>
 <style>
 /* ---- Material Design 3 風トークン ---- */
@@ -472,7 +472,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
       <li><b>置いたカードには使用期限</b>（作成日＋静置時間＋使用期限。日付のみ）を表示します。作成日が「作成する時間帯」の日付から外れると、カードが赤くなり上にエラーを表示します（置くことはできます）。</li>
       <li><b>#未定</b> のカードは、生産開始が未定の作業の分です。使用量の合計からロット数だけを求めています（時間帯のチェックはしません）。</li>
       <li>ドラッグできない環境では、カードをクリックして選び、置きたい枠（または置き場）をクリックしても移せます。</li>
-      <li>カードの「〜○○まで」は、作成する時間帯の最も遅い時刻です。配置は場所・材料・ロット番号で保存するので、スケジュールを変えてロット数が変わったときは置き直してください。</li>
+      <li>カードの「〜○○まで」は、作成する時間帯の最も遅い時刻です。配置は「そのロットを最初に使う作業」にひも付けて保存するので、前に作業を足すなどしてロット番号が変わっても、置いたカードは同じロットのままです。作業の削除などで対応するロットが無くなった配置は、ボードから外して上に知らせます（#未定のロットは番号で保存します）。</li>
     </ul></div>
   </section>
 
@@ -533,7 +533,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
 
 <script>
 (() => {
-  const APP_VERSION = '0.8.0.3';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
+  const APP_VERSION = '0.9.0.0';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
   document.getElementById('appVer').textContent = 'v' + APP_VERSION;
   const UNITS = {
     hour:  { label: '時', long: '時間', per: '1時間' },
@@ -584,6 +584,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
       { code: 'P-003', name: 'センサーユニット', mpm: 0.3, color: '#00b894', refill: 40, refillUnit: 'min',  matCode: 'M-03', usage: 0.3 },
     ],
     matColorFromProduct: true,
+    lotKeyVer: 2,                // 週間ボードの配置のキーの形（2＝作業にひも付け。v0.9.0.0）
     halfLines: { L2: true },     // 週間ボードで午前／午後に分けるライン（サンプル：ラインB）   // 材料の最初の色を品番の色にした版（移行の判定用）
     materials: [   // unit＝1ロットの量の単位（kg/g）、shelf＝使用期限（日）、color＝使っている品番の色
       { code: 'M-01', name: '材料A', unit: 'kg', lotSize: 25, rest: 12, restUnit: 'hour', shelf: 14, color: '#257de0' },
@@ -849,6 +850,9 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
       const nv = v.trim();
       if (!nv || state.materials.some(x => x !== m && x.code === nv)) { e.target.value = m.code; return; }   // 空・重複は受け付けない
       state.products.forEach(p => { if (p.matCode === m.code) p.matCode = nv; });                      // 使用中の品番も追従
+      const lp = lotPlan();                                                                             // 週間ボードの配置も追従（キー＝場所|材料コード|ロット）
+      Object.keys(lp).forEach(k => { const i = k.lastIndexOf('|'), h = k.slice(0, i);
+        if (h.endsWith('|' + m.code)) { lp[h.slice(0, h.length - m.code.length) + nv + k.slice(i)] = lp[k]; delete lp[k]; } });
       m.code = nv;
     } else if (f === 'lotSize') { m.lotSize = v.trim() === '' || isNaN(parseFloat(v)) ? '' : Math.max(0, parseFloat(v)); }
     else if (f === 'rest' || f === 'shelf') m[f] = Math.max(0, parseFloat(v) || 0);
@@ -1002,7 +1006,11 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
       if (!(lot > 0) || !segs.length) return;                    // ロット量が未設定なら割り当てない
       const pts = [...new Set(segs.flatMap(g => [g.a, g.b]))].sort((p, q) => p - q);
       let cur = null, guard = 0;
-      const drop = () => { if (cur.rem > EPS) { cur.waste = cur.rem; plan.waste += cur.rem; } cur.rem = 0; cur = null; };
+      // ロットキーは「最初に使う作業」にひも付ける（場所|材料|@<作業ID>.<その作業から使い始めるロットの何本目か>）。
+      // 前に作業を足してもロット番号だけがずれ、週間ボードの配置はずれない
+      const anchorN = new Map(), sIdx = new Map(state.schedule.map((j, i) => [j.id, i]));
+      const anchorOf = act => act.slice().sort((p, q) => (p.a - q.a) || (sIdx.get(p.x.j.id) - sIdx.get(q.x.j.id)))[0].x.j.id;
+      const drop =() => { if (cur.rem > EPS) { cur.waste = cur.rem; plan.waste += cur.rem; } cur.rem = 0; cur = null; };
       for (let i = 0; i < pts.length - 1; i++){
         const a = pts[i], b = pts[i + 1];
         const act = segs.filter(g => g.a < b - EPS && g.b > a + EPS);
@@ -1012,7 +1020,8 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
         while (t < b - EPS && guard++ < 20000){
           if (cur && cur.exp <= t + EPS) drop();               // 使用期限切れ（作業と作業の間に切れた場合も含む）
           if (!cur){
-            cur = { no: plan.lots.length + 1, key: `${grp.key}|${m.code}|${plan.lots.length + 1}`, first: t, last: t, rem: lot, used: 0, waste: 0, exp: shelf > 0 ? t + shelf : Infinity, jobs: [] };
+            const aj = anchorOf(act), an = (anchorN.get(aj) || 0) + 1; anchorN.set(aj, an);
+            cur = { no: plan.lots.length + 1, key: `${grp.key}|${m.code}|@${aj}.${an}`, first: t, last: t, rem: lot, used: 0, waste: 0, exp: shelf > 0 ? t + shelf : Infinity, jobs: [] };
             plan.lots.push(cur);
           }
           const tEnd = Math.min(b, t + cur.rem / r, cur.exp);
@@ -1127,7 +1136,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
   const fmtExp = (L, p) => new Date(L.firstD.getTime() + p.shelf * 6e4);
 
   // ================= 週間ボード（材料の作成日） =================
-  // state.lotPlan = { <ロットキー>: { day: 'YYYY-MM-DD', half: 'day'|'am'|'pm', order: 数値 } }。ロットキー＝場所キー|材料コード|ロット番号
+  // state.lotPlan = { <ロットキー>: { day: 'YYYY-MM-DD', half: 'day'|'am'|'pm', order: 数値 } }。ロットキー＝場所キー|材料コード|@<最初に使う作業ID>.<その作業から使い始める何本目か>（開始未定は U<番号>）
   // state.halfLines = { <ラインID>: true }：午前／午後に分けて置くライン。ロットを使うラインのどれかが ON なら、そのロットは午前／午後に置く
   // 置き場所（枠）は 'day'（終日）／'am'（午前）／'pm'（午後）。ラインの設定を変えたときは、表示のときに合う枠へ読み替える（午前/午後→終日、終日→午前）
   const SLOTS = { day: '終日', am: '昼', pm: '夜' };   // 内部の値は day/am/pm のまま（保存データと互換）。時刻は持たず日付だけで扱う
@@ -1156,6 +1165,34 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
   let boardSel = null;          // クリックで選んだカード（ドラッグできない環境用）
   let boardLots = [];           // 表示中の場所のロット（{ p, L }）
   let lotByKey = new Map();     // すべてのロット（キー → ロット）
+  // 配置と計算したロットの照合（材料を計算するたびに呼ぶ）
+  // ・旧形式（ロット番号のキー、lotKeyVer 1）は、保存時と同じスケジュールで番号を新しいキーに読み替える（1回だけ）
+  // ・対応するロットが無くなった配置は外して state.lotLost に記録し、週間ボードで知らせる（ロット量が未設定の材料は、設定し直すまで残す）
+  // ・配置ごとに表示用の説明（lab）を最新にしておく（外したときの知らせに使う）
+  const lotDesc = (L, p) => `${p.m.name || p.m.code} ${lotLabel(L)}（${L.tbd ? L.jobs.map(x => lineName(x.j.lineId) + ' ' + x.p.code).join('、') + '・開始未定' :
+    L.jobs.map(x => `${lineName(x.j.lineId)} ${x.p.code} ${fmtShort(x.s)}〜`).join('、')}）`;
+  function syncLotPlan(plans){
+    const lp = lotPlan(), byKey = new Map(plans.flatMap(p => allLots(p).map(L => [L.key, { L, p }])));
+    let changed = false;
+    if (state.lotKeyVer !== 2) {
+      const old = new Map(plans.flatMap(p => p.lots.map(L => [`${p.g.key}|${p.m.code}|${L.no}`, L.key])));
+      Object.keys(lp).forEach(k => {
+        if (/\|\d+$/.test(k)) { const nk = old.get(k); if (nk && !lp[nk]) lp[nk] = lp[k]; delete lp[k]; }
+      });
+      state.lotKeyVer = 2; changed = true;
+    }
+    const lotOk = new Set(state.materials.filter(m => Number(m.lotSize) > 0).map(m => m.code));
+    const matOfKey = k => { const h = k.slice(0, k.lastIndexOf('|')); return h.slice(h.lastIndexOf('|') + 1); };
+    Object.keys(lp).forEach(k => {
+      const o = byKey.get(k), v = lp[k];
+      if (o) { const lab = lotDesc(o.L, o.p); if (v.lab !== lab) { v.lab = lab; changed = true; } return; }
+      const mc = matOfKey(k);
+      if (state.materials.some(m => m.code === mc) && !lotOk.has(mc)) return;   // ロット量が未設定（入力し直し中など）
+      (state.lotLost = state.lotLost || []).push({ lab: v.lab || mc, day: v.day, half: v.half || 'day' });
+      delete lp[k]; changed = true;
+    });
+    if (changed) save();
+  }
   function renderBoard(plans, groups, view, allPlans){
     const all = plans.flatMap(p => allLots(p).map(L => ({ p, L })));
     boardLots = all;
@@ -1212,9 +1249,14 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     const tray = all.filter(o => !lotDay(o.L)).sort((a, b) => (a.L.tbd - b.L.tbd) || (a.L.tbd ? 0 : a.L.makeLatest - b.L.makeLatest));
     // 作成する時間帯から外れているカード（表示中の場所・すべての週）
     const errs = all.map(o => ({ o, e: lotErr(o.L, o.p) })).filter(v => v.e);
-    document.getElementById('boardAlerts').innerHTML = errs.length
+    const lost = state.lotLost || [];
+    document.getElementById('boardAlerts').innerHTML = (lost.length
+      ? `<div class="alertbox" role="alert">${icon('warn')}<div><h3>スケジュールの変更で対応するロットが無くなったため、週間ボードから外した配置が ${lost.length} 件あります</h3><ul>` +
+        lost.map(v => `<li><b>${esc(v.lab)}</b>：${v.day ? `${mdw(new Date(v.day + 'T00:00'))}${v.half !== 'day' ? ' ' + SLOTS[v.half] : ''}` : ''}に置いていました</li>`).join('') +
+        `</ul><button class="btn tonal sm" id="boardLostClear">${icon('ok')}確認した（この知らせを消す）</button></div></div>` : '') +
+      (errs.length
       ? `<div class="alertbox" role="alert">${icon('warn')}<div><h3>作成する時間帯から外れているカードが ${errs.length} 件あります</h3><ul>` +
-        errs.map(({ o, e }) => `<li><b>${esc(o.p.m.name || o.p.m.code)} ${lotLabel(o.L)}</b>（${lotLines(o.L).map(id => esc(lineName(id))).join('・')}）：${e.msg}</li>`).join('') + '</ul></div></div>' : '';
+        errs.map(({ o, e }) => `<li><b>${esc(o.p.m.name || o.p.m.code)} ${lotLabel(o.L)}</b>（${lotLines(o.L).map(id => esc(lineName(id))).join('・')}）：${e.msg}</li>`).join('') + '</ul></div></div>' : '');
     document.getElementById('tray').innerHTML = tray.length ? tray.map(card).join('') : `<span class="tray-empty">${all.length ? 'すべて配置済みです' : '表示する場所にロットがありません'}</span>`;
     const weekKeys = days.map(ymd), placed = all.filter(o => lotDay(o.L)), other = placed.filter(o => !weekKeys.includes(lotDay(o.L))).length;
     document.getElementById('trayCount').textContent = `${tray.length} ロット`;
@@ -1267,6 +1309,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     const mv = e.target.closest('[data-mview]'); if (mv) { state.matView = mv.dataset.mview; boardSel = null; save(); render(); return; }
     const hb = e.target.closest('[data-hline]');
     if (hb) { const hl = halfLines(); if (hl[hb.dataset.hline]) delete hl[hb.dataset.hline]; else hl[hb.dataset.hline] = true; boardSel = null; save(); render(); return; }
+    if (e.target.closest('#boardLostClear')) { state.lotLost = []; save(); render(); return; }
     if (e.target.closest('#boardReset')) { const lp = lotPlan(); boardLots.forEach(o => delete lp[o.L.key]); boardSel = null; save(); render(); return; }
     const c = e.target.closest('.lotcard');
     if (c) {                                                   // カードを選ぶ／選び直す／選択を外す
@@ -1304,6 +1347,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     document.getElementById('prodLegend').innerHTML = state.products.filter(p => usedCodes.includes(p.code))
       .map(p => `<span><i style="background:${colorOf(p)}"></i>${esc(p.code)}</span>`).join('');
     const mat = computeMaterials(jobs);
+    syncLotPlan(mat.plans);
     lastMat = mat;
     renderGantt(jobs, overlaps);
     renderMatPlan(mat);
