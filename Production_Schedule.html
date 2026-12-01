@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="0.7.0.1">
+<meta name="version" content="0.8.0.0">
 <title>生産スケジュール</title>
 <style>
 /* ---- Material Design 3 風トークン ---- */
@@ -359,7 +359,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
   <div class="logo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h10v3H3zm4 6.5h12v3H7zM5 17h9v3H5z"/></svg></div>
   <div>
     <h1>生産スケジュール</h1>
-    <p class="sub">所要時間 ＝ 流動メーター数（作業ごと） ÷ 1分当たりメーター数（品番ごと） × 数量　／　ライン別の時間帯・重複・補充タイミングを確認</p>
+    <p class="sub">所要時間 ＝ 流動メーター数（作業ごと） ÷ 1分当たりメーター数（品番ごと）　／　ライン別の時間帯・重複・補充タイミングを確認</p>
   </div>
   <div class="spacer"></div>
   <span class="ver" id="appVer" title="バージョン（メジャー.マイナー.ビルド.リビジョン）"></span>
@@ -406,7 +406,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
       <button class="btn" id="packJobs" title="各ラインの作業を開始時刻順に、前の作業の終了直後へ詰め直して重複を解消します"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h2V3c-1.1 0-2 .9-2 2zm0 8h2v-2H3v2zm4 8h2v-2H7v2zM3 9h2V7H3v2zm10-6h-2v2h2V3zm6 0v2h2c0-1.1-.9-2-2-2zM5 21v-2H3c0 1.1.9 2 2 2zm-2-4h2v-2H3v2zM9 3H7v2h2V3zm2 18h2v-2h-2v2zm8-8h2v-2h-2v2zm0 8c1.1 0 2-.9 2-2h-2v2zm0-12h2V7h-2v2zm0 8h2v-2h-2v2zm-4 4h2v-2h-2v2zm0-16h2V3h-2v2zM7 17h10V7H7v10z"/></svg>重複を解消（前詰め）</button>
     </div>
     <div class="hint"><ul>
-      <li>終了時刻 ＝ 開始 ＋（流動メーター数 ÷ 1分当たりメーター数）× 数量。24時間連続で計算します（稼働時間・曜日の制限なし）。</li>
+      <li>終了時刻 ＝ 開始 ＋ 流動メーター数 ÷ 1分当たりメーター数。24時間連続で計算します（稼働時間・曜日の制限なし）。</li>
       <li>流動メーター数は毎回変わるため<b>作業ごとに入力</b>します（未入力は赤枠）。作業を追加したり品番を選び直したときは、同じ品番の直近の作業の値が初期値として入ります。</li>
       <li>1分当たり(m/分)とガントの色は<b>製品マスターで品番ごとに設定</b>します（色見本をクリックで変更）。</li>
       <li>▼補充タイミングは、マスターの「補充間隔」ぶん稼働するごとに表示します（ラインは止めず、終了時刻にも影響しません）。</li>
@@ -453,7 +453,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     <div id="matAlerts"></div>
     <div id="matGroups"></div>
     <div class="hint"><ul>
-      <li>材料使用量 ＝ 流動メーター数 × 数量 × 1m当たりの材料使用量（kg/m、製品マスター）。1ロットの量（kg/g）に換算してロット数を求めます。ロットは流動の進み具合に合わせて順に使い、余りは同じ場所で同じ材料を使う次の作業へ持ち越します（品番をまたいで共有）。</li>
+      <li>材料使用量 ＝ 流動メーター数 × 1m当たりの材料使用量（kg/m、製品マスター）。1ロットの量（kg/g）に換算してロット数を求めます。ロットは流動の進み具合に合わせて順に使い、余りは同じ場所で同じ材料を使う次の作業へ持ち越します（品番をまたいで共有）。</li>
       <li><b>材料の作成場所</b>：ロットは場所ごとに計算します。空欄（単独）のラインはそのラインだけで計算し、同じ場所名を入れたライン（例：ラインBとCに同じ名前）はまとめて計算します。右上で表示する場所を切り替えられます。</li>
       <li><b>作成する時間帯</b>：この間に作成を終えれば、静置時間のあと使い始めに間に合い、使用期限（静置終了から）内に使い切れます。</li>
       <li>使用期限までに使い切れない分は<b>廃棄</b>として赤で表示し、続きは次のロットで流します。最後のロットの使い残しは「余り」です。</li>
@@ -501,7 +501,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
 
 <script>
 (() => {
-  const APP_VERSION = '0.7.0.1';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
+  const APP_VERSION = '0.8.0.0';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
   document.getElementById('appVer').textContent = 'v' + APP_VERSION;
   const UNITS = {
     hour:  { label: '時', long: '時間', per: '1時間' },
@@ -560,10 +560,10 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     ],
     lines: [ { id: 'L1', name: 'ラインA', place: '' }, { id: 'L2', name: 'ラインB', place: 'ラインB・C' }, { id: 'L3', name: 'ラインC', place: 'ラインB・C' } ],   // place＝材料の作成場所
     schedule: [
-      { id: 'J1', lineId: 'L1', code: 'P-001', meters: 300, qty: 1, start: '2026-11-26T08:00' },
-      { id: 'J2', lineId: 'L1', code: 'P-001', meters: 300, qty: 1, start: '2026-11-26T12:20' },
-      { id: 'J3', lineId: 'L1', code: 'P-002', meters: 270, qty: 1, start: '2026-11-26T17:30' },
-      { id: 'J4', lineId: 'L2', code: 'P-003', meters: 300, qty: 1, start: '2026-11-26T07:30' },
+      { id: 'J1', lineId: 'L1', code: 'P-001', meters: 300, start: '2026-11-26T08:00' },
+      { id: 'J2', lineId: 'L1', code: 'P-001', meters: 300, start: '2026-11-26T12:20' },
+      { id: 'J3', lineId: 'L1', code: 'P-002', meters: 270, start: '2026-11-26T17:30' },
+      { id: 'J4', lineId: 'L2', code: 'P-003', meters: 300, start: '2026-11-26T07:30' },
     ],
   };
 
@@ -601,6 +601,14 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
           delete p.meters; delete p.qty;
         });
         s.schedule.forEach(j => { delete j.mpm; });
+        // 数量の項目を廃止（v0.8.0.0）：数量が1以外の作業は、流動メーター数に数量を掛けた値にする（所要時間・材料の量は変わらない）
+        s.schedule.forEach(j => {
+          if (j.qty !== undefined) {
+            const q = Number(j.qty);
+            if (q !== 1 && has(j.meters)) j.meters = +(Number(j.meters) * (isFinite(q) ? q : 0)).toPrecision(10);
+            delete j.qty;
+          }
+        });
         // 色：未設定の品番には既定の色を順に割り当て
         s.products.forEach((p, i) => { if (!p.color) p.color = PALETTE[i % PALETTE.length]; });
         // 材料（追加機能）：材料マスターが無い版は空で開始。品番は「材料なし」とし、スケジュールの計算結果は変えない
@@ -894,7 +902,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     const jobs = state.schedule.map(j => {
       const p = productByCode(j.code);
       const rate = jobRate(j, p);
-      const min = p ? rate.perUnit * (Number(j.qty) || 0) : 0;
+      const min = p ? rate.perUnit : 0;
       const tbd = !String(j.start || '').trim();             // 開始が未定（start が空）
       const ready = !!p && min > 0;                            // 開始以外の必須項目がそろっている
       const s0 = tbd ? null : new Date(j.start);
@@ -940,12 +948,12 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
       const lot = Number(m.lotSize) || 0, rest = durMin(m.rest, m.restUnit), shelf = durMin(m.shelf, 'day');
       // 作成場所（グループ）ごとに計算：同じ場所のラインの作業だけでロットを共有する
       const segs = jobs.filter(x => x.valid && x.p && x.p.matCode === m.code && Number(x.p.usage) > 0 && placeOfLine(x.j.lineId) === grp.key).map(x => {
-        const use = x.rate.meters * (Number(x.j.qty) || 0) * Number(x.p.usage) / kgPerUnit(m);   // kg → 材料の単位
+        const use = x.rate.meters * Number(x.p.usage) / kgPerUnit(m);   // kg → 材料の単位
         return { x, a: toMin(x.s), b: toMin(x.e), rate: use / x.min, use };
       });
       // 生産開始が未定の作業：時間が分からないので、使用量の合計からロット数だけを求める（持ち越し・期限は見ない）
       const tsegs = jobs.filter(x => x.tbd && x.ready && x.p && x.p.matCode === m.code && Number(x.p.usage) > 0 && placeOfLine(x.j.lineId) === grp.key)
-        .map(x => ({ x, use: x.rate.meters * (Number(x.j.qty) || 0) * Number(x.p.usage) / kgPerUnit(m) }));
+        .map(x => ({ x, use: x.rate.meters * Number(x.p.usage) / kgPerUnit(m) }));
       if (!segs.length && !tsegs.length) return;
       const plan = { g: grp, m, lot, rest, shelf, lots: [], tbdLots: [], total: segs.reduce((t, g) => t + g.use, 0), tbdTotal: tsegs.reduce((t, g) => t + g.use, 0), waste: 0, remain: 0 };
       plans.push(plan);
@@ -1281,7 +1289,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
 
     // 一覧
     const t = document.getElementById('sched');
-    t.tHead.innerHTML = `<tr><th>状態</th><th>ライン</th><th>品番</th><th class="num">流動メーター数<br>(m)</th><th class="num" title="製品マスターの値">1分当たり<br>(m/分)</th><th class="num">数量</th><th>開始</th><th class="num">所要時間<br>(分)</th><th>開始〜終了</th><th>補充タイミング</th><th>材料</th><th></th></tr>`;
+    t.tHead.innerHTML = `<tr><th>状態</th><th>ライン</th><th>品番</th><th class="num">流動メーター数<br>(m)</th><th class="num" title="製品マスターの値">1分当たり<br>(m/分)</th><th>開始</th><th class="num">所要時間<br>(分)</th><th>開始〜終了</th><th>補充タイミング</th><th>材料</th><th></th></tr>`;
     document.getElementById('jobCount').textContent = `${state.schedule.length} 件`;
     const row = x => {
       const ng = x.conflicts.length > 0;
@@ -1298,9 +1306,8 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
         <td><span class="pdot" style="background:${x.p ? colorOf(x.p) : 'transparent'}"></span><select data-jf="code">${x.p ? '' : '<option value="" selected>(製品を選択)</option>'}${state.products.map(p => `<option value="${esc(p.code)}" ${p.code === x.j.code ? 'selected' : ''}>${esc(p.code)}　${esc(p.name)}</option>`).join('')}</select></td>
         <td class="num"><input type="number" data-jf="meters" min="0" step="any" class="${hasVal(x.j.meters) && Number(x.j.meters) > 0 ? '' : 'need'}" value="${esc(hasVal(x.j.meters) ? x.j.meters : '')}" placeholder="必須" title="この作業の流動メーター数(m)"></td>
         <td class="num">${x.p ? (x.rate.missingR ? '<span class="sub2" style="color:var(--critical)">マスター未設定</span>' : `<span class="ro">${fmt(x.rate.mpm)}</span>`) : '—'}</td>
-        <td class="num"><input type="number" data-jf="qty" min="0" step="1" value="${esc(x.j.qty)}" style="width:64px"></td>
         <td>${startCell}</td>
-        <td class="num">${x.ready ? `<div class="mval"><b>${fmt(x.min)}</b><span class="sub2">${Math.floor(Math.round(x.min)/60)}時間${pad2(Math.round(x.min)%60)}分</span></div>` : `<span class="sub2" style="color:var(--critical)">${!x.p ? '品番を選択' : x.rate.missingM ? '流動メーター数を入力' : x.rate.missingR ? 'マスターでm/分を設定' : '数量を入力'}</span>`}</td>
+        <td class="num">${x.ready ? `<div class="mval"><b>${fmt(x.min)}</b><span class="sub2">${Math.floor(Math.round(x.min)/60)}時間${pad2(Math.round(x.min)%60)}分</span></div>` : `<span class="sub2" style="color:var(--critical)">${!x.p ? '品番を選択' : x.rate.missingM ? '流動メーター数を入力' : x.rate.missingR ? 'マスターでm/分を設定' : '入力を確認'}</span>`}</td>
         <td class="when">${x.valid ? fmtSpan(x.s, x.e) : x.tbd ? '<span class="ro">開始未定</span>' : '—'}${ng ? `<div style="font-size:12px;font-weight:500">重複：${x.conflicts.map(o => fmtSpan(o.s, o.e)).join('、')}</div>` : ''}</td>
         <td class="rf-list">${!x.valid ? '—' : x.refills.length ? `<b style="color:var(--text-primary)">▼ ${x.refills.length}回</b>：${x.refills.slice(0, 2).map(fmtShort).join('、')}${x.refills.length > 2 ? ` 他${x.refills.length - 2}回` : ''}` : 'なし'}</td>
         <td class="mat-cell">${matCell(x)}</td>
@@ -1310,10 +1317,10 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     t.tBodies[0].innerHTML = state.lines.map(l => {
       const lj = jobs.filter(x => x.j.lineId === l.id);
       const nT = lj.filter(x => x.tbd).length;
-      return `<tr class="lgroup"><td colspan="12"><div class="lg"><svg class="dot" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg><span class="lg-name">${esc(l.name)}</span>` +
+      return `<tr class="lgroup"><td colspan="11"><div class="lg"><svg class="dot" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg><span class="lg-name">${esc(l.name)}</span>` +
         `<span class="count">${lj.length} 件${nT ? `（未定 ${nT}）` : ''}</span><span style="flex:1"></span>` +
         `<button class="btn text sm" data-addjob="${l.id}">${icon('add')}このラインに作業を追加</button></div></td></tr>` +
-        (lj.length ? lj.map(row).join('') : `<tr class="lempty"><td colspan="12">作業はありません</td></tr>`);
+        (lj.length ? lj.map(row).join('') : `<tr class="lempty"><td colspan="11">作業はありません</td></tr>`);
     }).join('');
   }
 
@@ -1440,7 +1447,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     host.querySelectorAll('.g-hit').forEach(g => {
       g.addEventListener('mousemove', ev => {
         const j = vj.find(v => v.j.id === g.dataset.id);
-        tip.innerHTML = `<b>${esc(lineName(j.j.lineId))}　${esc(j.p.code)} ${esc(j.p.name)}</b><span class="k">数量：</span>${fmt(Number(j.j.qty)||0,0)} 個<br><span class="k">時間：</span>${fmtSpan(j.s, j.e)}<br><span class="k">所要：</span>${fmt(j.min)} 分（${fmt(j.min/60)} 時間）<br><span class="k">計算：</span>${fmt(j.rate.meters)} m ÷ ${fmt(j.rate.mpm)} m/分（マスター） × ${fmt(Number(j.j.qty)||0,0)} 個` +
+        tip.innerHTML = `<b>${esc(lineName(j.j.lineId))}　${esc(j.p.code)} ${esc(j.p.name)}</b><span class="k">時間：</span>${fmtSpan(j.s, j.e)}<br><span class="k">所要：</span>${fmt(j.min)} 分（${fmt(j.min/60)} 時間）<br><span class="k">計算：</span>${fmt(j.rate.meters)} m ÷ ${fmt(j.rate.mpm)} m/分（マスター）` +
           (() => { const v = lastMat && lastMat.byJob.get(j.j.id); return v && !v.err ? `<br><span class="k">材料：</span>${esc(v.m.code)} ${esc(v.m.name)} ${fmtQty(v.use, v.m)}${v.lots.length ? `（ロット ${lotRange(v.lots)}）` : ''}` : ''; })() +
           (j.refills.length ? `<br><span class="k">補充：</span>${j.refills.length}回（${fmt(j.p.refill)}${REFILL_UNITS[j.p.refillUnit||'hour']}ごと）` : '') +
           (j.conflicts.length ? `<br><span style="color:var(--critical);font-weight:600">⚠ 重複：${j.conflicts.map(o => fmtSpan(o.s, o.e)).join('、')}</span>` : '');
@@ -1509,7 +1516,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
   // 作業を追加：開始は「未定」。品番はマスターの先頭、流動メーター数は同じ品番の直近の値
   function addJobTo(lineId){
     const p = state.products[0];
-    const job = { id: uid('J'), lineId, code: p ? p.code : '', qty: 1, start: '' };
+    const job = { id: uid('J'), lineId, code: p ? p.code : '', start: '' };
     copyLastRate(job);
     state.schedule.push(job);
     save(); render();
@@ -1521,8 +1528,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     if (el.dataset.line){ const l = state.lines.find(v => v.id === el.dataset.line); if (l) l.name = el.value.trim() || l.name; save(); render(); return; }
     const tr = el.closest('tr[data-id]'), f = el.dataset.jf; if (!tr || !f) return;
     const j = state.schedule.find(v => v.id === tr.dataset.id); if (!j) return;
-    if (f === 'qty') j[f] = Math.max(0, parseFloat(el.value) || 0);
-    else if (f === 'code') { j.code = el.value; if (!hasVal(j.meters)) copyLastRate(j); }
+    if (f === 'code') { j.code = el.value; if (!hasVal(j.meters)) copyLastRate(j); }
     else if (f === 'meters') {
       const v = el.value.trim();
       if (v === '' || isNaN(parseFloat(v))) delete j[f]; else j[f] = Math.max(0, parseFloat(v));
