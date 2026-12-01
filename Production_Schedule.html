@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="0.0.0.0">
+<meta name="version" content="0.1.0.0">
 <title>生産スケジュール</title>
 <style>
 /* ---- Material Design 3 風トークン ---- */
@@ -64,7 +64,53 @@ svg.i{width:18px;height:18px;fill:currentColor;flex:none}
 .appbar .spacer{flex:1}
 .appbar .ver{font-size:11px;font-weight:500;color:var(--text-secondary);background:var(--surface-2);border-radius:8px;padding:2px 8px;font-variant-numeric:tabular-nums}
 
-.wrap{max-width:1440px;margin:0 auto;padding:24px;display:flex;flex-direction:column;gap:24px}
+.layout{display:flex;align-items:flex-start}
+.wrap{flex:1;min-width:0;max-width:1440px;margin:0 auto;padding:24px}
+.page{display:none;flex-direction:column;gap:24px}
+.page.active{display:flex}
+
+/* ナビゲーションレール（左） */
+.rail{position:sticky;top:64px;flex:none;width:96px;height:calc(100vh - 64px);display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px 0;background:var(--surface-1);box-shadow:var(--e1)}
+.rail a{display:flex;flex-direction:column;align-items:center;gap:4px;width:88px;text-decoration:none;color:var(--text-secondary);font-size:12px;font-weight:500;text-align:center;line-height:1.3}
+.rail a .ind{width:56px;height:32px;border-radius:16px;display:grid;place-items:center;transition:background .15s}
+.rail a:hover .ind{background:var(--state)}
+.rail a:focus-visible{outline:none}.rail a:focus-visible .ind{outline:2px solid var(--primary);outline-offset:2px}
+.rail a[aria-current="page"]{color:var(--text-primary);font-weight:600}
+.rail a[aria-current="page"] .ind{background:var(--primary-container);color:var(--on-primary-container)}
+.rail a .ind svg{width:24px;height:24px}
+
+/* ホーム（ポータル） */
+.hero{padding:4px 4px 0}
+.hero h2{font-size:24px;font-weight:500;margin:0 0 4px}
+.hero p{margin:0;color:var(--text-secondary)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px}
+.tile{display:flex;flex-direction:column;gap:14px;background:var(--surface-1);border-radius:16px;padding:20px 24px;box-shadow:var(--e1);color:inherit;text-decoration:none;border:1px solid transparent;transition:box-shadow .15s,border-color .15s}
+.tile:hover{box-shadow:var(--e2);border-color:var(--border)}
+.tile:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.tile-head{display:flex;align-items:center;gap:12px}
+.tile-head .ic{width:44px;height:44px;border-radius:12px;background:var(--primary-container);color:var(--on-primary-container);display:grid;place-items:center;flex:none}
+.tile-head .ic svg{width:24px;height:24px}
+.tile-head h3{margin:0;font-size:17px;font-weight:500}
+.tile-head p{margin:2px 0 0;font-size:12px;color:var(--text-secondary)}
+.stats{display:flex;gap:10px;flex-wrap:wrap}
+.stat{flex:1;min-width:76px;background:var(--surface-2);border-radius:12px;padding:8px 12px}
+.stat .v{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.3}
+.stat .k{font-size:11px;color:var(--text-secondary)}
+.stat.ng{background:var(--crit-bg)}.stat.ng .v{color:var(--critical)}
+.stat.ok .v{color:var(--good)}
+.tile-note{font-size:12px;color:var(--text-secondary);line-height:1.6;min-height:1.6em}
+.tile-note b{color:var(--text-primary);font-weight:600}
+.tile-note .warn{color:var(--critical);font-weight:600}
+.tile-foot{margin-top:auto;display:flex;justify-content:flex-end;color:var(--primary);font-weight:500;font-size:14px;gap:4px;align-items:center}
+
+/* 狭い画面：レールを下部のナビゲーションバーにする */
+@media (max-width: 720px){
+  .layout{display:block}
+  .rail{position:fixed;top:auto;bottom:0;left:0;right:0;width:auto;height:72px;flex-direction:row;justify-content:space-around;padding:8px 0;z-index:20}
+  .rail a{width:auto;flex:1}
+  .wrap{padding:16px 16px 96px}
+  .appbar .sub{display:none}
+}
 .card{background:var(--surface-1);border-radius:16px;padding:20px 24px;box-shadow:var(--e1)}
 .card-head{display:flex;align-items:center;gap:12px;margin-bottom:16px}
 .card-head h2{font-size:18px;font-weight:500;margin:0}
@@ -201,15 +247,16 @@ td .ro{font-variant-numeric:tabular-nums;color:var(--text-secondary)}
 .plegend{display:inline-flex;gap:12px;flex-wrap:wrap}
 .row-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;align-items:center}
 .hint{color:var(--text-secondary);font-size:12px;margin-top:12px;line-height:1.7}
-#sched th,#sched td{padding:6px 8px}
+#sched th,#sched td{padding:6px 5px}
 #sched th:first-child,#sched td:first-child{padding-left:12px}
-#sched select{max-width:140px}
-#sched select[data-jf=lineId]{max-width:110px}
-#sched input[type=number]{width:68px}
+#sched input[type=number]{width:62px}
 #sched input[type=datetime-local]{padding:0 6px}
 #sched td.when{white-space:normal;min-width:128px;line-height:1.4}
-#sched .rf-list{min-width:130px;max-width:170px}
-#sched .mat-cell{min-width:100px;max-width:140px}
+#sched .rf-list{min-width:100px;max-width:130px}
+#sched .mat-cell{min-width:84px;max-width:116px}
+#sched select{max-width:120px}
+#sched select[data-jf=lineId]{max-width:96px}
+#sched input[type=datetime-local]{max-width:168px}
 .hint ul{margin:4px 0 0;padding-left:18px}
 /* 材料 */
 .msum{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
@@ -241,8 +288,22 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
   <span class="ver" id="appVer" title="バージョン（メジャー.マイナー.ビルド.リビジョン）"></span>
   <button class="icon-btn" id="themeBtn" title="ライト／ダーク切替" aria-label="ライト／ダーク切替"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 16V5a7 7 0 0 1 0 14z"/></svg></button>
 </div></header>
-<div class="wrap">
+<div class="layout">
+<nav class="rail" aria-label="ページ">
+  <a href="#home" data-nav="home"><span class="ind"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg></span><span class="lab">ホーム</span></a>
+  <a href="#schedule" data-nav="schedule"><span class="ind"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h10v3H3zm4 6.5h12v3H7zM5 17h9v3H5z"/></svg></span><span class="lab">スケジュール</span></a>
+  <a href="#materials" data-nav="materials"><span class="ind"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.8 18.4 14 10.67V6.5l1.35-1.69c.26-.33.03-.81-.39-.81H9.04c-.42 0-.65.48-.39.81L10 6.5v4.17L4.2 18.4c-.49.66-.02 1.6.8 1.6h14c.82 0 1.29-.94.8-1.6z"/></svg></span><span class="lab">材料作成計画</span></a>
+  <a href="#master" data-nav="master"><span class="ind"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg></span><span class="lab">マスター</span></a>
+</nav>
+<main class="wrap">
 
+  <!-- ========== ホーム（ポータル） ========== -->
+  <div class="page" data-page="home">
+    <div class="hero"><h2>生産スケジュール ポータル</h2><p>見たいページを選んでください。各ページの状況をここにまとめて表示します。</p></div>
+    <div class="tiles" id="homeTiles"></div>
+  </div>
+
+  <div class="page" data-page="schedule">
   <section class="card" id="schedCard">
     <div class="card-head"><h2>ライン別 生産スケジュール</h2><span class="count" id="jobCount"></span></div>
     <div class="sched-bar">
@@ -275,7 +336,9 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
       <li>新しい作業は、最も早く空くラインの最後の作業が終わった時刻から始まるように入ります。</li>
     </ul></div>
   </section>
+  </div>
 
+  <div class="page" data-page="materials">
   <section class="card" id="matPlanCard">
     <div class="card-head"><h2>材料作成計画</h2><span class="count" id="lotCount"></span></div>
     <div id="matAlerts"></div>
@@ -289,7 +352,9 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
       <li>使用期限までに使い切れない分は<b>廃棄</b>として赤で表示し、続きは次のロットで流します。最後のロットの使い残しは「余り」です。</li>
     </ul></div>
   </section>
+  </div>
 
+  <div class="page" data-page="master">
   <section class="card">
     <div class="card-head"><h2 id="tableTitle">製品マスター</h2><span class="count" id="prodCount"></span></div>
     <div class="tablewrap">
@@ -321,14 +386,15 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     </div>
     <div class="hint">CSV形式：材料コード,材料名,単位(kg/g),1ロットの量,静置時間,静置単位(なし/分/時間),使用期限(日)　／　使用期限は静置が終わってからの日数（0は期限なし、0.5＝12時間）　／　静置しない材料は単位で「（なし）」を選びます　／　材料コードを変えると、その材料を使っている品番も追従します。</div>
   </section>
-
+  </div>
+</main>
 </div>
 <div class="tip" id="tip"></div>
 </div>
 
 <script>
 (() => {
-  const APP_VERSION = '0.0.0.0';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
+  const APP_VERSION = '0.1.0.0';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
   document.getElementById('appVer').textContent = 'v' + APP_VERSION;
   const UNITS = {
     hour:  { label: '時', long: '時間', per: '1時間' },
@@ -356,6 +422,12 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
   const MAT_UNITS = ['kg', 'g'];
   const kgPerUnit = m => m && m.unit === 'g' ? 0.001 : 1;   // 材料の単位1つが何kgか（1m当たり使用量 kg/m → 材料の単位へ換算）
   const ICONS = {"add": "M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z", "del": "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z", "close": "M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z", "prev": "M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z", "next": "M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z", "today": "M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11zM7 11h5v5H7z", "theme": "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 16V5a7 7 0 0 1 0 14z", "warn": "M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z", "ok": "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z", "pack": "M3 5h2V3c-1.1 0-2 .9-2 2zm0 8h2v-2H3v2zm4 8h2v-2H7v2zM3 9h2V7H3v2zm10-6h-2v2h2V3zm6 0v2h2c0-1.1-.9-2-2-2zM5 21v-2H3c0 1.1.9 2 2 2zm-2-4h2v-2H3v2zM9 3H7v2h2V3zm2 18h2v-2h-2v2zm8-8h2v-2h-2v2zm0 8c1.1 0 2-.9 2-2h-2v2zm0-12h2V7h-2v2zm0 8h2v-2h-2v2zm-4 4h2v-2h-2v2zm0-16h2V3h-2v2zM7 17h10V7H7v10z", "down": "M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z", "up": "M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z", "reset": "M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z", "line": "M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z", "gantt": "M3 4h10v3H3zm4 6.5h12v3H7zM5 17h9v3H5z"};
+  Object.assign(ICONS, {
+    home: 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z',
+    mat: 'M19.8 18.4 14 10.67V6.5l1.35-1.69c.26-.33.03-.81-.39-.81H9.04c-.42 0-.65.48-.39.81L10 6.5v4.17L4.2 18.4c-.49.66-.02 1.6.8 1.6h14c.82 0 1.29-.94.8-1.6z',
+    master: 'M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z',
+    arrow: 'M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z',
+  });
   const icon = (n, cls = 'i') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
 
   const SAMPLE = {
@@ -844,6 +916,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     lastMat = mat;
     renderGantt(jobs, overlaps);
     renderMatPlan(mat);
+    renderHome(jobs, overlaps, mat);
     const matCell = x => {
       if (!x.valid) return '—';
       const v = mat.byJob.get(x.j.id);
@@ -869,13 +942,65 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
         <td><input type="datetime-local" data-jf="start" value="${esc(x.j.start)}"></td>
         <td class="num">${x.valid ? `<div class="mval"><b>${fmt(x.min)}</b><span class="sub2">${Math.floor(Math.round(x.min)/60)}時間${pad2(Math.round(x.min)%60)}分</span></div>` : `<span class="sub2" style="color:var(--critical)">${!x.p ? '品番を選択' : x.rate.missingM ? '流動メーター数を入力' : x.rate.missingR ? 'マスターでm/分を設定' : '数量・開始を入力'}</span>`}</td>
         <td class="when">${x.valid ? fmtSpan(x.s, x.e) : '—'}${ng ? `<div style="font-size:12px;font-weight:500">重複：${x.conflicts.map(o => fmtSpan(o.s, o.e)).join('、')}</div>` : ''}</td>
-        <td class="rf-list">${!x.valid ? '—' : x.refills.length ? `<b style="color:var(--text-primary)">▼ ${x.refills.length}回</b>：${x.refills.slice(0, 4).map(fmtShort).join('、')}${x.refills.length > 4 ? ` 他${x.refills.length - 4}回` : ''}` : 'なし'}</td>
+        <td class="rf-list">${!x.valid ? '—' : x.refills.length ? `<b style="color:var(--text-primary)">▼ ${x.refills.length}回</b>：${x.refills.slice(0, 2).map(fmtShort).join('、')}${x.refills.length > 2 ? ` 他${x.refills.length - 2}回` : ''}` : 'なし'}</td>
         <td class="mat-cell">${matCell(x)}</td>
         <td><button class="icon-btn danger" data-deljob="${x.j.id}" title="削除" aria-label="削除">${icon('del')}</button></td></tr>`;
     }).join('') : `<tr><td colspan="12" class="empty">作業が登録されていません。「作業を追加」から登録してください</td></tr>`;
   }
 
   let lastMat = null;
+
+  // ================= ホーム（ポータル） =================
+  function renderHome(jobs, overlaps, mat){
+    const host = document.getElementById('homeTiles'); if (!host) return;
+    const stat = (v, k, cls = '') => `<div class="stat ${cls}"><div class="v">${v}</div><div class="k">${k}</div></div>`;
+    const tile = (page, ic, title, desc, stats, note) => `<a class="tile" href="#${page}">
+      <div class="tile-head"><span class="ic">${icon(ic)}</span><div><h3>${title}</h3><p>${desc}</p></div></div>
+      <div class="stats">${stats}</div><div class="tile-note">${note}</div>
+      <div class="tile-foot">開く${icon('arrow')}</div></a>`;
+    // スケジュール
+    const valid = jobs.filter(x => x.valid), invalid = jobs.length - valid.length;
+    let sNote = '作業が登録されていません';
+    if (valid.length) {
+      const s0 = new Date(Math.min(...valid.map(x => x.s))), e0 = new Date(Math.max(...valid.map(x => x.e)));
+      sNote = `期間：<b>${fmtSpan(s0, e0)}</b>`;
+      if (overlaps.length) sNote += `<br><span class="warn">⚠ ${[...new Set(overlaps.map(o => lineName(o.a.j.lineId)))].map(esc).join('、')} で時間帯が重複</span>`;
+    }
+    // 材料作成計画
+    const lots = mat.plans.reduce((t, p) => t + p.lots.length, 0);
+    const mWarn = mat.plans.filter(p => !(p.lot > 0)).length + mat.plans.reduce((t, p) => t + p.lots.filter(L => L.waste > 0).length, 0) + [...mat.byJob.values()].filter(v => v.err).length;
+    const now = new Date();
+    const next = mat.plans.flatMap(p => p.lots.map(L => ({ p, L }))).filter(o => o.L.makeLatest >= now).sort((a, b) => a.L.makeLatest - b.L.makeLatest).slice(0, 3);
+    const mNote = next.length ? 'これから作成：' + next.map(o => `<br><b>${esc(o.p.m.name || o.p.m.code)} #${o.L.no}</b> ${o.L.makeEarliest && o.L.makeEarliest > now ? fmtSpan(o.L.makeEarliest, o.L.makeLatest) : fmtDT(o.L.makeLatest) + ' までに'}`).join('')
+      : lots ? 'これから作成するロットはありません（すべて作成時刻を過ぎています）' : '材料を使う作業がありません';
+    // マスター
+    const miss = [];
+    const noRate = state.products.filter(p => !(Number(p.mpm) > 0)).length; if (noRate) miss.push(`m/分 未設定 ${noRate} 品番`);
+    const noUse = state.products.filter(p => p.matCode && !(Number(p.usage) > 0)).length; if (noUse) miss.push(`材料使用量 未設定 ${noUse} 品番`);
+    const noMat = state.products.filter(p => p.matCode && !materialByCode(p.matCode)).length; if (noMat) miss.push(`未登録の材料 ${noMat} 品番`);
+    const noLot = state.materials.filter(m => !(Number(m.lotSize) > 0)).length; if (noLot) miss.push(`ロット量 未設定 ${noLot} 材料`);
+    const missN = noRate + noUse + noMat + noLot;
+    host.innerHTML =
+      tile('schedule', 'gantt', 'ライン別 生産スケジュール', 'ラインごとの作業・ガント・重複・補充タイミング',
+        stat(state.schedule.length, '作業') + stat(state.lines.length, 'ライン') + stat(overlaps.length, '重複', overlaps.length ? 'ng' : 'ok') + stat(invalid, '未入力', invalid ? 'ng' : ''), sNote) +
+      tile('materials', 'mat', '材料作成計画', '材料ごとのロット数と作成する時間帯',
+        stat(lots, 'ロット') + stat(mat.plans.length, '使用材料') + stat(mWarn, '要確認', mWarn ? 'ng' : 'ok'), mNote) +
+      tile('master', 'master', 'マスター', '製品マスター・材料マスターの登録とCSV',
+        stat(state.products.length, '品番') + stat(state.materials.length, '材料') + stat(missN, '未設定', missN ? 'ng' : 'ok'),
+        miss.length ? `<span class="warn">⚠ ${miss.join('、')}</span>` : 'すべての必須項目が設定されています');
+  }
+
+  // ================= ページ切替（#home / #schedule / #materials / #master） =================
+  const PAGES = { home: 'ホーム', schedule: 'ライン別 生産スケジュール', materials: '材料作成計画', master: 'マスター' };
+  const curPage = () => { const h = location.hash.replace(/^#\/?/, ''); return PAGES[h] ? h : 'home'; };
+  function applyPage(){
+    const pg = curPage();
+    document.querySelectorAll('.page').forEach(el => el.classList.toggle('active', el.dataset.page === pg));
+    document.querySelectorAll('[data-nav]').forEach(a => { if (a.dataset.nav === pg) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    document.title = pg === 'home' ? '生産スケジュール' : `${PAGES[pg]} | 生産スケジュール`;
+    document.getElementById('tip').style.display = 'none';
+  }
+  window.addEventListener('hashchange', () => { applyPage(); window.scrollTo(0, 0); render(); });   // ガントは表示中の幅で描き直す
   const addDays = (d, n) => { const r = new Date(d); r.setDate(r.getDate() + n); return r; };
   const ymd = d => `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
   const mdw = d => `${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]})`;
@@ -1079,6 +1204,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
   });
 
   let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 120); });
+  applyPage();
   render();
 })();
 </script>
