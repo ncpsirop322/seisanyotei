@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="0.1.0.0">
+<meta name="version" content="0.2.0.0">
 <title>生産スケジュール</title>
 <style>
 /* ---- Material Design 3 風トークン ---- */
@@ -264,9 +264,23 @@ td .ro{font-variant-numeric:tabular-nums;color:var(--text-secondary)}
 .msum .mcard b{color:var(--text-primary);font-size:14px;font-weight:600;margin-right:6px}
 .msum .mcard .big{color:var(--primary);font-size:16px;font-weight:600}
 .msum .mcard.ng{background:var(--crit-bg)}
-#matPlan td.when{white-space:normal;min-width:150px;line-height:1.4}
-#matPlan td.mk{color:var(--primary);font-weight:600}
 tr.waste td{background:var(--crit-bg)}
+.mgroup{margin-top:20px}
+.mgroup:first-child{margin-top:0}
+.mg-head{display:flex;align-items:center;gap:10px;margin:0 0 10px}
+.mg-head h3{margin:0;font-size:16px;font-weight:600;display:flex;align-items:center;gap:8px}
+.mg-head h3::before{content:"";width:4px;height:18px;border-radius:2px;background:var(--primary)}
+.mg-head .glines{font-size:12px;font-weight:400;color:var(--text-secondary)}
+.mg-head .count{font-size:12px;color:var(--text-secondary);background:var(--surface-2);border-radius:8px;padding:2px 8px}
+.mg-empty{padding:16px;border:1px dashed var(--border);border-radius:12px}
+.chip.place{padding:0 6px 0 10px;gap:6px;cursor:text}
+.chip.place .pl{font-size:12px;color:var(--text-secondary);white-space:nowrap}
+.chip.place input{width:110px}
+.mplan td.when{white-space:normal;min-width:150px;line-height:1.4}
+.mplan .mat-cell{max-width:none;min-width:160px}
+.mplan td.mk{color:var(--primary);font-weight:600}
+#matPlaceSeg{flex-wrap:nowrap;max-width:100%;overflow-x:auto}
+#matPlaceSeg button{white-space:nowrap}
 tr.waste:hover td{background:var(--crit-bg)}
 .wst{color:var(--critical);font-weight:600}
 .mat-cell{font-size:12px;line-height:1.5;white-space:normal;min-width:120px;max-width:170px}
@@ -341,13 +355,15 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
   <div class="page" data-page="materials">
   <section class="card" id="matPlanCard">
     <div class="card-head"><h2>材料作成計画</h2><span class="count" id="lotCount"></span></div>
-    <div id="matAlerts"></div>
-    <div id="matSummary" class="msum"></div>
-    <div class="tablewrap">
-      <table id="matPlan"><thead></thead><tbody></tbody></table>
+    <div class="sched-bar">
+      <div class="lines-edit" id="placeEdit"></div>
+      <div class="gctl"><div class="seg" role="group" aria-label="表示する作成場所" id="matPlaceSeg"></div></div>
     </div>
+    <div id="matAlerts"></div>
+    <div id="matGroups"></div>
     <div class="hint"><ul>
-      <li>材料使用量 ＝ 流動メーター数 × 数量 × 1m当たりの材料使用量（kg/m、製品マスター）。1ロットの量（kg/g）に換算してロット数を求めます。ロットは流動の進み具合に合わせて順に使い、余りは同じ材料を使う次の作業へ持ち越します（ライン・品番をまたいで共有）。</li>
+      <li>材料使用量 ＝ 流動メーター数 × 数量 × 1m当たりの材料使用量（kg/m、製品マスター）。1ロットの量（kg/g）に換算してロット数を求めます。ロットは流動の進み具合に合わせて順に使い、余りは同じ場所で同じ材料を使う次の作業へ持ち越します（品番をまたいで共有）。</li>
+      <li><b>材料の作成場所</b>：ロットは場所ごとに計算します。空欄（単独）のラインはそのラインだけで計算し、同じ場所名を入れたライン（例：ラインBとCに同じ名前）はまとめて計算します。右上で表示する場所を切り替えられます。</li>
       <li><b>作成する時間帯</b>：この間に作成を終えれば、静置時間のあと使い始めに間に合い、使用期限（静置終了から）内に使い切れます。</li>
       <li>使用期限までに使い切れない分は<b>廃棄</b>として赤で表示し、続きは次のロットで流します。最後のロットの使い残しは「余り」です。</li>
     </ul></div>
@@ -394,7 +410,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
 
 <script>
 (() => {
-  const APP_VERSION = '0.1.0.0';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
+  const APP_VERSION = '0.2.0.0';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
   document.getElementById('appVer').textContent = 'v' + APP_VERSION;
   const UNITS = {
     hour:  { label: '時', long: '時間', per: '1時間' },
@@ -443,7 +459,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
       { code: 'M-02', name: '材料B', unit: 'kg', lotSize: 12, rest: 0,  restUnit: 'none', shelf: 5 },
       { code: 'M-03', name: '材料C', unit: 'kg', lotSize: 40, rest: 0,  restUnit: 'none', shelf: 7 },
     ],
-    lines: [ { id: 'L1', name: 'ラインA' }, { id: 'L2', name: 'ラインB' }, { id: 'L3', name: 'ラインC' } ],
+    lines: [ { id: 'L1', name: 'ラインA', place: '' }, { id: 'L2', name: 'ラインB', place: 'ラインB・C' }, { id: 'L3', name: 'ラインC', place: 'ラインB・C' } ],   // place＝材料の作成場所
     schedule: [
       { id: 'J1', lineId: 'L1', code: 'P-001', meters: 300, qty: 1, start: '2026-11-26T08:00' },
       { id: 'J2', lineId: 'L1', code: 'P-001', meters: 300, qty: 1, start: '2026-11-26T12:20' },
@@ -490,6 +506,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
         s.products.forEach((p, i) => { if (!p.color) p.color = PALETTE[i % PALETTE.length]; });
         // 材料（追加機能）：材料マスターが無い版は空で開始。品番は「材料なし」とし、スケジュールの計算結果は変えない
         if (!Array.isArray(s.materials)) s.materials = [];
+        s.lines.forEach(l => { if (l.place === undefined) l.place = ''; });   // 材料の作成場所（空＝ライン単独）
         s.products.forEach(p => { if (p.matCode === undefined) p.matCode = ''; if (p.usage === undefined) p.usage = ''; });
         s.materials.forEach(m => {
           // 使用期限は「日」で持つ：時間・分で持っていた版から換算（期限の長さは変えない）
@@ -799,14 +816,16 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
       if (!m) byJob.set(x.j.id, { err: `材料 ${x.p.matCode} が未登録` });
       else if (!(Number(x.p.usage) > 0)) byJob.set(x.j.id, { err: '1m当たり使用量が未設定', m });
     });
-    state.materials.forEach(m => {
+    const groups = matGroups();
+    groups.forEach(grp => state.materials.forEach(m => {
       const lot = Number(m.lotSize) || 0, rest = durMin(m.rest, m.restUnit), shelf = durMin(m.shelf, 'day');
-      const segs = jobs.filter(x => x.valid && x.p && x.p.matCode === m.code && Number(x.p.usage) > 0).map(x => {
+      // 作成場所（グループ）ごとに計算：同じ場所のラインの作業だけでロットを共有する
+      const segs = jobs.filter(x => x.valid && x.p && x.p.matCode === m.code && Number(x.p.usage) > 0 && placeOfLine(x.j.lineId) === grp.key).map(x => {
         const use = x.rate.meters * (Number(x.j.qty) || 0) * Number(x.p.usage) / kgPerUnit(m);   // kg → 材料の単位
         return { x, a: toMin(x.s), b: toMin(x.e), rate: use / x.min, use };
       });
       if (!segs.length) return;
-      const plan = { m, lot, rest, shelf, lots: [], total: segs.reduce((t, g) => t + g.use, 0), waste: 0, remain: 0 };
+      const plan = { g: grp, m, lot, rest, shelf, lots: [], total: segs.reduce((t, g) => t + g.use, 0), waste: 0, remain: 0 };
       plans.push(plan);
       segs.forEach(g => byJob.set(g.x.j.id, { m, plan, use: g.use, lots: [] }));
       if (!(lot > 0)) return;                                    // ロット量が未設定なら割り当てない
@@ -843,9 +862,24 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
         L.makeEarliest = shelf > 0 ? fromMin(L.last - shelf - rest) : null;
         L.firstD = fromMin(L.first); L.lastD = fromMin(L.last);
       });
-    });
-    return { plans, byJob };
+    }));
+    return { plans, byJob, groups };
   }
+  // ---- 材料の作成場所（ラインのまとめ方） ----
+  // ライン.place が空ならそのライン単独、同じ場所名のラインは1つの場所として材料のロットを共有する
+  const placeName = l => String(l.place || '').trim();
+  const placeKeyOf = l => placeName(l) ? 'P:' + placeName(l) : 'L:' + l.id;
+  const placeOfLine = id => { const l = state.lines.find(v => v.id === id); return l ? placeKeyOf(l) : 'L:' + id; };
+  function matGroups(){
+    const g = new Map();
+    state.lines.forEach(l => {
+      const k = placeKeyOf(l);
+      if (!g.has(k)) g.set(k, { key: k, name: placeName(l) || l.name, named: !!placeName(l), lines: [] });
+      g.get(k).lines.push(l);
+    });
+    return [...g.values()];
+  }
+  const groupLabel = g => g.named ? `${esc(g.name)}<span class="glines">（${g.lines.map(l => esc(l.name)).join('・')}）</span>` : esc(g.name);
   const fmtDur = min => min >= 60 && min % 60 === 0 ? `${fmt(min / 60)} 時間` : min >= 60 ? `${Math.floor(min / 60)}時間${pad2(Math.round(min % 60))}分` : `${fmt(min)} 分`;
   // 量の表示：kg の材料で 1kg 未満は g で表示
   const fmtQty = (v, m) => m && m.unit === 'kg' && v > 0 && v < 1 ? `${fmt(v * 1000)} g` : `${fmt(v)} ${m && m.unit === 'g' ? 'g' : 'kg'}`;
@@ -853,42 +887,57 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     return a.length > 1 && a[a.length - 1] - a[0] === a.length - 1 ? `#${a[0]}〜#${a[a.length - 1]}` : a.map(n => '#' + n).join('、'); };
 
   function renderMatPlan(mat){
-    const card = document.getElementById('matPlanCard');
-    const { plans } = mat;
+    const { plans, groups } = mat;
     const totalLots = plans.reduce((t, p) => t + p.lots.length, 0);
     document.getElementById('lotCount').textContent = `${totalLots} ロット`;
+    // 作成場所の設定（ラインごとに場所名。同じ名前のラインはまとめて計算）
+    const named = [...new Set(state.lines.map(placeName).filter(Boolean))];
+    document.getElementById('placeEdit').innerHTML = '<span class="lbl">材料の作成場所</span>' +
+      state.lines.map(l => `<label class="chip place"><span class="pl">${esc(l.name)}</span><input type="text" data-place="${l.id}" list="placeList" value="${esc(placeName(l))}" placeholder="単独" aria-label="${esc(l.name)} の材料の作成場所"></label>`).join('') +
+      `<datalist id="placeList">${named.map(n => `<option value="${esc(n)}">`).join('')}</datalist>`;
+    // 表示する場所の切替（すべて／場所ごと）
+    const used = groups.filter(g => plans.some(p => p.g === g));
+    if (state.matView !== 'all' && !groups.some(g => g.key === state.matView)) state.matView = 'all';
+    const view = state.matView || 'all';
+    document.getElementById('matPlaceSeg').innerHTML = [['all', 'すべて'], ...groups.map(g => [g.key, g.name])]
+      .map(([k, n]) => `<button data-mview="${esc(k)}" aria-pressed="${k === view}">${esc(n)}</button>`).join('');
+    const showG = view === 'all' ? used : groups.filter(g => g.key === view);
+    const pre = p => `${p.g.named || groups.length > 1 ? `<b>${esc(p.g.name)}</b> ／ ` : ''}`;
     // 警告
     const warns = [];
-    plans.forEach(p => {
-      if (!(p.lot > 0)) warns.push(`<b>${esc(p.m.code)} ${esc(p.m.name)}</b>：材料マスターで「1ロットの量」を設定してください（使用量 ${fmtQty(p.total, p.m)}）`);
+    plans.filter(p => showG.includes(p.g)).forEach(p => {
+      if (!(p.lot > 0)) warns.push(`${pre(p)}<b>${esc(p.m.code)} ${esc(p.m.name)}</b>：材料マスターで「1ロットの量」を設定してください（使用量 ${fmtQty(p.total, p.m)}）`);
       const w = p.lots.filter(L => L.waste > 0);
-      if (w.length) warns.push(`<b>${esc(p.m.code)} ${esc(p.m.name)}</b>：使用期限までに使い切れないロットが ${w.length} 件（${w.map(L => '#' + L.no).join('、')}）、廃棄 計 <b style="color:var(--critical)">${fmtQty(p.waste, p.m)}</b>`);
+      if (w.length) warns.push(`${pre(p)}<b>${esc(p.m.code)} ${esc(p.m.name)}</b>：使用期限までに使い切れないロットが ${w.length} 件（${w.map(L => '#' + L.no).join('、')}）、廃棄 計 <b style="color:var(--critical)">${fmtQty(p.waste, p.m)}</b>`);
     });
     mat.byJob.forEach((v, id) => { if (v.err) { const j = state.schedule.find(s => s.id === id); const p = j && productByCode(j.code);
+      if (view !== 'all' && placeOfLine(j.lineId) !== view) return;
       warns.push(`<b>${esc(lineName(j.lineId))}</b>：${esc(p ? p.code + ' ' + p.name : '')} の材料を計算できません（${esc(v.err)}）`); } });
     document.getElementById('matAlerts').innerHTML = warns.length
       ? `<div class="alertbox" role="alert">${icon('warn')}<div><h3>材料の確認が必要です（${warns.length} 件）</h3><ul>${warns.map(w => `<li>${w}</li>`).join('')}</ul></div></div>` : '';
-    // 材料ごとの集計
-    document.getElementById('matSummary').innerHTML = plans.map(p => `<div class="mcard${p.waste > 0 || !(p.lot > 0) ? ' ng' : ''}"><b>${esc(p.m.code)} ${esc(p.m.name)}</b>` +
-      `使用量 ${fmtQty(p.total, p.m)} → <span class="big">${p.lot > 0 ? p.lots.length : '—'}</span> ロット` +
-      (p.lot > 0 ? `（1ロット ${fmtQty(p.lot, p.m)}${p.waste > 0 ? `、<span class="wst">廃棄 ${fmtQty(p.waste, p.m)}</span>` : ''}${p.remain > 0 ? `、余り ${fmtQty(p.remain, p.m)}` : ''}）` : '') +
-      `<br>静置 ${p.rest ? fmtDur(p.rest) : 'なし'}／使用期限（静置後） ${p.shelf ? fmt(p.shelf / 1440) + ' 日' : 'なし'}</div>`).join('');
-    // ロット一覧
-    const t = document.getElementById('matPlan');
-    t.tHead.innerHTML = `<tr><th>材料</th><th class="num">ロット</th><th title="この時間帯に作成を終える">作成する時間帯</th><th>使用する時間帯</th><th>使用する作業</th><th class="num">使用量</th><th class="num">廃棄／余り</th></tr>`;
-    const rows = [];
-    plans.forEach(p => p.lots.forEach(L => {
-      const span = (a, b) => +a === +b ? fmtDT(a) : fmtSpan(a, b);
-      rows.push(`<tr class="${L.waste > 0 ? 'waste' : ''}">
+    // 場所ごとに：材料ごとの集計＋ロット一覧
+    const span = (a, b) => +a === +b ? fmtDT(a) : fmtSpan(a, b);
+    const section = g => {
+      const ps = plans.filter(p => p.g === g);
+      const n = ps.reduce((t, p) => t + p.lots.length, 0);
+      const sum = ps.map(p => `<div class="mcard${p.waste > 0 || !(p.lot > 0) ? ' ng' : ''}"><b>${esc(p.m.code)} ${esc(p.m.name)}</b>` +
+        `使用量 ${fmtQty(p.total, p.m)} → <span class="big">${p.lot > 0 ? p.lots.length : '—'}</span> ロット` +
+        (p.lot > 0 ? `（1ロット ${fmtQty(p.lot, p.m)}${p.waste > 0 ? `、<span class="wst">廃棄 ${fmtQty(p.waste, p.m)}</span>` : ''}${p.remain > 0 ? `、余り ${fmtQty(p.remain, p.m)}` : ''}）` : '') +
+        `<br>静置 ${p.rest ? fmtDur(p.rest) : 'なし'}／使用期限（静置後） ${p.shelf ? fmt(p.shelf / 1440) + ' 日' : 'なし'}</div>`).join('');
+      const rows = ps.flatMap(p => p.lots.map(L => `<tr class="${L.waste > 0 ? 'waste' : ''}">
         <td>${esc(p.m.code)} ${esc(p.m.name)}</td>
         <td class="num"><b>#${L.no}</b></td>
         <td class="when mk">${L.makeEarliest ? span(L.makeEarliest, L.makeLatest) : `${fmtDT(L.makeLatest)} までに`}${p.rest ? `<div class="sub2">静置 ${fmtDur(p.rest)} → ${fmtDT(L.firstD)} から使用</div>` : ''}</td>
         <td class="when">${fmtSpan(L.firstD, L.lastD)}</td>
-        <td class="mat-cell">${L.jobs.map(x => `<span class="pdot" style="background:${colorOf(x.p)}"></span>${esc(lineName(x.j.lineId))} ${esc(x.p.code)}`).join('<br>')}</td>
+        <td class="mat-cell">${L.jobs.map(x => `<span class="pdot" style="background:${colorOf(x.p)}"></span>${esc(lineName(x.j.lineId))} ${esc(x.p.code)} <span class="sub2">${fmtShort(x.s)}〜</span>`).join('<br>')}</td>
         <td class="num">${fmtQty(L.used, p.m)}</td>
-        <td class="num">${L.waste > 0 ? `<span class="wst">廃棄 ${fmtQty(L.waste, p.m)}</span><div class="sub2">期限 ${fmtDT(fmtExp(L, p))}</div>` : L.left > 0 ? `余り ${fmtQty(L.left, p.m)}` : '—'}</td></tr>`);
-    }));
-    t.tBodies[0].innerHTML = rows.length ? rows.join('') : `<tr><td colspan="7" class="empty">${state.materials.length ? '材料を使う作業がありません（製品マスターで品番に材料と1m当たり使用量を設定してください）' : '材料マスターに材料を登録し、製品マスターで品番に割り当ててください'}</td></tr>`;
+        <td class="num">${L.waste > 0 ? `<span class="wst">廃棄 ${fmtQty(L.waste, p.m)}</span><div class="sub2">期限 ${fmtDT(fmtExp(L, p))}</div>` : L.left > 0 ? `余り ${fmtQty(L.left, p.m)}` : '—'}</td></tr>`));
+      return `<div class="mgroup"><div class="mg-head"><h3>${groupLabel(g)}</h3><span class="count">${n} ロット</span></div>` +
+        (ps.length ? `<div class="msum">${sum}</div>${rows.length ? `<div class="tablewrap"><table class="mplan"><thead><tr><th>材料</th><th class="num">ロット</th><th title="この時間帯に作成を終える">作成する時間帯</th><th>使用する時間帯</th><th>使用する作業</th><th class="num">使用量</th><th class="num">廃棄／余り</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>` : ''}`
+          : '<div class="empty mg-empty">この場所で材料を使う作業はありません</div>') + '</div>';
+    };
+    document.getElementById('matGroups').innerHTML = showG.length ? showG.map(section).join('')
+      : `<div class="empty">${state.materials.length ? '材料を使う作業がありません（製品マスターで品番に材料と1m当たり使用量を設定してください）' : '材料マスターに材料を登録し、製品マスターで品番に割り当ててください'}</div>`;
   }
   // 最も遅く作った場合の期限（＝最初に使う時刻＋使用期限）
   const fmtExp = (L, p) => new Date(L.firstD.getTime() + p.shelf * 6e4);
@@ -971,7 +1020,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     const mWarn = mat.plans.filter(p => !(p.lot > 0)).length + mat.plans.reduce((t, p) => t + p.lots.filter(L => L.waste > 0).length, 0) + [...mat.byJob.values()].filter(v => v.err).length;
     const now = new Date();
     const next = mat.plans.flatMap(p => p.lots.map(L => ({ p, L }))).filter(o => o.L.makeLatest >= now).sort((a, b) => a.L.makeLatest - b.L.makeLatest).slice(0, 3);
-    const mNote = next.length ? 'これから作成：' + next.map(o => `<br><b>${esc(o.p.m.name || o.p.m.code)} #${o.L.no}</b> ${o.L.makeEarliest && o.L.makeEarliest > now ? fmtSpan(o.L.makeEarliest, o.L.makeLatest) : fmtDT(o.L.makeLatest) + ' までに'}`).join('')
+    const mNote = next.length ? 'これから作成：' + next.map(o => `<br>${esc(o.p.g.name)}：<b>${esc(o.p.m.name || o.p.m.code)} #${o.L.no}</b> ${o.L.makeEarliest && o.L.makeEarliest > now ? fmtSpan(o.L.makeEarliest, o.L.makeLatest) : fmtDT(o.L.makeLatest) + ' までに'}`).join('')
       : lots ? 'これから作成するロットはありません（すべて作成時刻を過ぎています）' : '材料を使う作業がありません';
     // マスター
     const miss = [];
@@ -983,8 +1032,8 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     host.innerHTML =
       tile('schedule', 'gantt', 'ライン別 生産スケジュール', 'ラインごとの作業・ガント・重複・補充タイミング',
         stat(state.schedule.length, '作業') + stat(state.lines.length, 'ライン') + stat(overlaps.length, '重複', overlaps.length ? 'ng' : 'ok') + stat(invalid, '未入力', invalid ? 'ng' : ''), sNote) +
-      tile('materials', 'mat', '材料作成計画', '材料ごとのロット数と作成する時間帯',
-        stat(lots, 'ロット') + stat(mat.plans.length, '使用材料') + stat(mWarn, '要確認', mWarn ? 'ng' : 'ok'), mNote) +
+      tile('materials', 'mat', '材料作成計画', '作成場所（ライン）ごとのロット数と作成する時間帯',
+        stat(lots, 'ロット') + stat(new Set(mat.plans.map(p => p.g.key)).size, '作成場所') + stat(mWarn, '要確認', mWarn ? 'ng' : 'ok'), mNote) +
       tile('master', 'master', 'マスター', '製品マスター・材料マスターの登録とCSV',
         stat(state.products.length, '品番') + stat(state.materials.length, '材料') + stat(missN, '未設定', missN ? 'ng' : 'ok'),
         miss.length ? `<span class="warn">⚠ ${miss.join('、')}</span>` : 'すべての必須項目が設定されています');
@@ -1151,6 +1200,18 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
   }
 
   // ---- スケジュール操作 ----
+  // ---- 材料作成計画：作成場所の入力・表示する場所の切替 ----
+  const matPlanCard = document.getElementById('matPlanCard');
+  matPlanCard.addEventListener('change', e => {
+    const id = e.target.dataset.place; if (!id) return;
+    const l = state.lines.find(v => v.id === id); if (!l) return;
+    l.place = e.target.value.trim(); save(); render();
+  });
+  matPlanCard.addEventListener('click', e => {
+    const b = e.target.closest('[data-mview]'); if (!b) return;
+    state.matView = b.dataset.mview; save(); render();
+  });
+
   const schedCard = document.getElementById('schedCard');
   schedCard.addEventListener('change', e => {
     const el = e.target;
@@ -1170,7 +1231,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     if (b.id === 'addLine'){
       const n = state.lines.length;
       const name = 'ライン' + (n < 26 ? String.fromCharCode(65 + n) : n + 1);
-      state.lines.push({ id: uid('L'), name }); save(); render(); return;
+      state.lines.push({ id: uid('L'), name, place: '' }); save(); render(); return;
     }
     if (b.dataset.delline){ state.lines = state.lines.filter(l => l.id !== b.dataset.delline); save(); render(); return; }
     if (b.dataset.deljob){ state.schedule = state.schedule.filter(j => j.id !== b.dataset.deljob); save(); render(); return; }
