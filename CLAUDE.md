@@ -1,7 +1,7 @@
 # CLAUDE.md — 生産スケジュール（Production_Schedule）引継ぎ
 
 > このファイルは Claude Code が作業開始時に読み込む、プロジェクトの引継ぎ資料です。
-> 2026-12-02 時点（アプリ v0.8.0.3）。ここに書いた運用ルールを守って作業してください。
+> 2026-12-02 時点（アプリ v0.9.0.0）。ここに書いた運用ルールを守って作業してください。
 
 ---
 
@@ -48,7 +48,7 @@
   - ビルド：計算や動きが変わる仕様変更・不具合修正
   - リビジョン：見た目・文言・サンプル値など、計算や動きが変わらない修正
   - ある桁を上げたら、右の桁は 0 に戻す
-- 版番号は `Production_Schedule.html` の `const APP_VERSION` と `<meta name="version">` の両方に書く（画面右上に `v0.8.0.3` の形で表示）。
+- 版番号は `Production_Schedule.html` の `const APP_VERSION` と `<meta name="version">` の両方に書く（画面右上に `v0.9.0.0` の形で表示）。
 - 変更ごとに必ず：版番号、`versions/` のコピー3点、`CHANGELOG.md`、`作業ログ.md`、`docs/02_設計仕様.md` を更新する。
 
 ---
@@ -84,7 +84,7 @@ python3 tools/release.py --version 0.8.0.4 --title "○○を△△に" --notes 
 
 ---
 
-## 4. 現在の仕様（v0.8.0.3）
+## 4. 現在の仕様（v0.9.0.0）
 
 詳細は `docs/02_設計仕様.md`。要点：
 
@@ -107,12 +107,12 @@ python3 tools/release.py --version 0.8.0.4 --title "○○を△△に" --notes 
 - **週間ボード**（材料作成計画ページの先頭）：月〜土の枠にロットのカード（材料の色）をドラッグ（またはクリック）で置き、**作成日**を決める。週の切替、場所の切替、置き場（未配置）、すべて置き場に戻す。
   - 「**昼／夜で分けるライン**」をラインごとにON/OFF：ONのラインのロットは「昼」「夜」の枠、OFFは「終日」の枠。表示中のロットに必要な段だけ出す。時刻は持たず日付のみ。
   - 置いたカードに**使用期限**（作成日＋静置＋期限の日付）。作成日が作成する時間帯の日付から外れたら**エラー**（赤・理由を一覧。置くことは止めない）。
-  - 配置は `state.lotPlan[ロットキー] = { day, half: 'day'|'am'|'pm', order }`（am=昼、pm=夜）。ロットキー＝`場所キー|材料コード|ロット番号`（未定は `U番号`）。
+  - 配置は `state.lotPlan[ロットキー] = { day, half: 'day'|'am'|'pm', order }`（am=昼、pm=夜）。ロットキー＝`場所キー|材料コード|@<最初に使う作業ID>.<その作業での何本目か>`（未定は `U番号`。v0.9.0.0）。前に作業を足してもずれない。対応するロットが無くなった配置は外して `state.lotLost` に記録し、ボードの上で知らせる（「確認した」で消す）。
 
 ### 4.4 データ
 - localStorage キー **`product-leadtime-dashboard-v2`**（v1 は読まない）、テーマは `product-leadtime-dashboard-v1-theme`。
-- `state`：`products[{code,name,mpm,color,refill,refillUnit,matCode,usage}]`、`materials[{code,name,unit,lotSize,rest,restUnit,shelf,color}]`、`lines[{id,name,place}]`、`schedule[{id,lineId,code,meters,start}]`、`gScale`、`gAnchor`、`matView`、`boardWeek`、`lotPlan`、`halfLines`、`matColorFromProduct` ほか旧機能の名残（`settings`、`unit`）。
-- `load()` の移行処理一覧は設計仕様書 §4.2（手順1〜17）。CSV：製品マスター・材料マスターそれぞれ書き出し／読み込み（UTF-8／Shift_JIS、見出しの列名で判定）。
+- `state`：`products[{code,name,mpm,color,refill,refillUnit,matCode,usage}]`、`materials[{code,name,unit,lotSize,rest,restUnit,shelf,color}]`、`lines[{id,name,place}]`、`schedule[{id,lineId,code,meters,start}]`、`gScale`、`gAnchor`、`matView`、`boardWeek`、`lotPlan`、`lotKeyVer`、`lotLost`、`halfLines`、`matColorFromProduct` ほか旧機能の名残（`settings`、`unit`）。
+- `load()` の移行処理一覧は設計仕様書 §4.2（手順1〜18。18 は `load()` でなく最初の材料計算時に `syncLotPlan()` で行う）。CSV：製品マスター・材料マスターそれぞれ書き出し／読み込み（UTF-8／Shift_JIS、見出しの列名で判定）。
 
 ---
 
@@ -146,4 +146,5 @@ python3 tools/release.py --version 0.8.0.4 --title "○○を△△に" --notes 
 
 1. `01_要求仕様.md` の最新化（旧版の添付が必要）、`03_使い方.md` の作成。
 2. 設計仕様書 §9.2 の「決めていない点」（製品・材料の削除時の扱い、前詰めがすき間を詰めない、サンプルに戻すに確認がない など）は、ユーザーに確認していない。
-3. 週間ボードの配置はロット番号で保存しているため、スケジュール変更でロット数が変わると対応がずれる（ユーザーには説明済み）。
+3. ~~週間ボードの配置のずれ~~ → v0.9.0.0 で対応（作業にひも付け＋外した配置の知らせ）。`#未定` のロットは番号のまま。
+4. この PC には node・Playwright が無い（Python は `py` ランチャー）。動作確認は `py -m http.server` で出して、Claude のブラウザペインで行った（file:// は localStorage が使えない）。
