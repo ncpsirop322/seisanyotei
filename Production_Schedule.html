@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="0.8.0.1">
+<meta name="version" content="0.8.0.2">
 <title>生産スケジュール</title>
 <style>
 /* ---- Material Design 3 風トークン ---- */
@@ -315,9 +315,9 @@ td .ro{font-variant-numeric:tabular-nums;color:var(--text-secondary)}
 #sched input[type=number]{width:62px}
 #sched input[type=datetime-local]{padding:0 6px}
 #sched td.when{white-space:normal;min-width:128px;line-height:1.4}
-#sched .rf-list{min-width:94px;max-width:126px}
 #sched .mat-cell{min-width:84px;max-width:116px}
 #sched select{max-width:120px}
+#sched select[data-jf=code]{max-width:none}   /* 品番は一番長い品番に合わせる（select は選択肢の最長に合わせて幅が決まる） */
 #sched select[data-jf=lineId]{max-width:96px}
 #sched input[type=datetime-local]{max-width:150px}
 .hint ul{margin:4px 0 0;padding-left:18px}
@@ -501,7 +501,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
 
 <script>
 (() => {
-  const APP_VERSION = '0.8.0.1';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
+  const APP_VERSION = '0.8.0.2';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
   document.getElementById('appVer').textContent = 'v' + APP_VERSION;
   const UNITS = {
     hour:  { label: '時', long: '時間', per: '1時間' },
@@ -1289,7 +1289,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
 
     // 一覧
     const t = document.getElementById('sched');
-    t.tHead.innerHTML = `<tr><th>状態</th><th>ライン</th><th>品番</th><th class="num">流動メーター数<br>(m)</th><th class="num" title="製品マスターの値">1分当たり<br>(m/分)</th><th>開始</th><th class="num">所要時間<br>(分)</th><th>開始〜終了</th><th>補充タイミング</th><th>材料</th><th></th></tr>`;
+    t.tHead.innerHTML = `<tr><th>状態</th><th>ライン</th><th>品番</th><th class="num">流動メーター数<br>(m)</th><th class="num" title="製品マスターの値">1分当たり<br>(m/分)</th><th>開始</th><th class="num">所要時間<br>(分)</th><th>開始〜終了</th><th>材料</th><th></th></tr>`;
     document.getElementById('jobCount').textContent = `${state.schedule.length} 件`;
     const row = x => {
       const ng = x.conflicts.length > 0;
@@ -1309,7 +1309,6 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
         <td>${startCell}</td>
         <td class="num">${x.ready ? `<div class="mval"><b>${fmt(x.min)}</b><span class="sub2">${Math.floor(Math.round(x.min)/60)}時間${pad2(Math.round(x.min)%60)}分</span></div>` : `<span class="sub2" style="color:var(--critical)">${!x.p ? '品番を選択' : x.rate.missingM ? '流動メーター数を入力' : x.rate.missingR ? 'マスターでm/分を設定' : '入力を確認'}</span>`}</td>
         <td class="when">${x.valid ? fmtSpan(x.s, x.e) : x.tbd ? '<span class="ro">開始未定</span>' : '—'}${ng ? `<div style="font-size:12px;font-weight:500">重複：${x.conflicts.map(o => fmtSpan(o.s, o.e)).join('、')}</div>` : ''}</td>
-        <td class="rf-list">${!x.valid ? '—' : x.refills.length ? `<b style="color:var(--text-primary)">▼ ${x.refills.length}回</b>：${x.refills.slice(0, 2).map(fmtShort).join('、')}${x.refills.length > 2 ? ` 他${x.refills.length - 2}回` : ''}` : 'なし'}</td>
         <td class="mat-cell">${matCell(x)}</td>
         <td><button class="icon-btn danger" data-deljob="${x.j.id}" title="削除" aria-label="削除">${icon('del')}</button></td></tr>`;
     };
@@ -1317,10 +1316,10 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     t.tBodies[0].innerHTML = state.lines.map(l => {
       const lj = jobs.filter(x => x.j.lineId === l.id);
       const nT = lj.filter(x => x.tbd).length;
-      return `<tr class="lgroup"><td colspan="11"><div class="lg"><svg class="dot" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg><span class="lg-name">${esc(l.name)}</span>` +
+      return `<tr class="lgroup"><td colspan="10"><div class="lg"><svg class="dot" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg><span class="lg-name">${esc(l.name)}</span>` +
         `<span class="count">${lj.length} 件${nT ? `（未定 ${nT}）` : ''}</span><span style="flex:1"></span>` +
         `<button class="btn text sm" data-addjob="${l.id}">${icon('add')}このラインに作業を追加</button></div></td></tr>` +
-        (lj.length ? lj.map(row).join('') : `<tr class="lempty"><td colspan="11">作業はありません</td></tr>`);
+        (lj.length ? lj.map(row).join('') : `<tr class="lempty"><td colspan="10">作業はありません</td></tr>`);
     }).join('');
   }
 
