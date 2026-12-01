@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="0.7.0.0">
+<meta name="version" content="0.7.0.1">
 <title>生産スケジュール</title>
 <style>
 /* ---- Material Design 3 風トークン ---- */
@@ -84,13 +84,14 @@ svg.i{width:18px;height:18px;fill:currentColor;flex:none}
 .hero h2{font-size:24px;font-weight:500;margin:0 0 4px}
 .hero p{margin:0;color:var(--text-secondary)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px}
-.tile{display:flex;flex-direction:column;gap:14px;background:var(--surface-1);border-radius:16px;padding:20px 24px;box-shadow:var(--e1);color:inherit;text-decoration:none;border:1px solid transparent;transition:box-shadow .15s,border-color .15s}
+.tile{display:flex;flex-direction:row;align-items:center;gap:14px;background:var(--surface-1);border-radius:16px;padding:20px 24px;box-shadow:var(--e1);color:inherit;text-decoration:none;border:1px solid transparent;transition:box-shadow .15s,border-color .15s}
 .tile:hover{box-shadow:var(--e2);border-color:var(--border)}
 .tile:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 .tile-head{display:flex;align-items:center;gap:12px}
-.tile-head .ic{width:44px;height:44px;border-radius:12px;background:var(--primary-container);color:var(--on-primary-container);display:grid;place-items:center;flex:none}
-.tile-head .ic svg{width:24px;height:24px}
-.tile-head h3{margin:0;font-size:17px;font-weight:500}
+.tile .ic,.tile-head .ic{width:44px;height:44px;border-radius:12px;background:var(--primary-container);color:var(--on-primary-container);display:grid;place-items:center;flex:none}
+.tile .ic svg,.tile-head .ic svg{width:24px;height:24px}
+.tile h3,.tile-head h3{margin:0;font-size:17px;font-weight:500;flex:1}
+.tile .go{color:var(--primary);display:grid;place-items:center}
 .tile-head p{margin:2px 0 0;font-size:12px;color:var(--text-secondary)}
 .stats{display:flex;gap:10px;flex-wrap:wrap}
 .stat{flex:1;min-width:64px;background:var(--surface-2);border-radius:12px;padding:8px 12px}
@@ -375,7 +376,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
 
   <!-- ========== ホーム（ポータル） ========== -->
   <div class="page" data-page="home">
-    <div class="hero"><h2>生産スケジュール ポータル</h2><p>見たいページを選んでください。各ページの状況をここにまとめて表示します。</p></div>
+    <div class="hero"><h2>生産スケジュール ポータル</h2></div>
     <div class="tiles" id="homeTiles"></div>
   </div>
 
@@ -500,7 +501,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
 
 <script>
 (() => {
-  const APP_VERSION = '0.7.0.0';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
+  const APP_VERSION = '0.7.0.1';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
   document.getElementById('appVer').textContent = 'v' + APP_VERSION;
   const UNITS = {
     hour:  { label: '時', long: '時間', per: '1時間' },
@@ -1266,7 +1267,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     lastMat = mat;
     renderGantt(jobs, overlaps);
     renderMatPlan(mat);
-    renderHome(jobs, overlaps, mat);
+    renderHome();
     const matCell = x => {
       const v = mat.byJob.get(x.j.id);
       if (x.tbd && v && !v.err) return `<span class="pdot mdot" style="background:${matColor(v.m)}"></span><b>${esc(v.m.name || v.m.code)}</b> ${fmtQty(v.use, v.m)}<br>` +
@@ -1319,44 +1320,11 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
   let lastMat = null;
 
   // ================= ホーム（ポータル） =================
-  function renderHome(jobs, overlaps, mat){
+  // ホームはページのタイトルだけのタイル（集計は各ページで確認する）
+  function renderHome(){
     const host = document.getElementById('homeTiles'); if (!host) return;
-    const stat = (v, k, cls = '') => `<div class="stat ${cls}"><div class="v">${v}</div><div class="k">${k}</div></div>`;
-    const tile = (page, ic, title, desc, stats, note) => `<a class="tile" href="#${page}">
-      <div class="tile-head"><span class="ic">${icon(ic)}</span><div><h3>${title}</h3><p>${desc}</p></div></div>
-      <div class="stats">${stats}</div><div class="tile-note">${note}</div>
-      <div class="tile-foot">開く${icon('arrow')}</div></a>`;
-    // スケジュール
-    const valid = jobs.filter(x => x.valid), tbdJobs = jobs.filter(x => x.tbd && x.ready).length, invalid = jobs.length - valid.length - tbdJobs;
-    let sNote = jobs.length ? '開始が決まっている作業はありません' : '作業が登録されていません';
-    if (valid.length) {
-      const s0 = new Date(Math.min(...valid.map(x => x.s))), e0 = new Date(Math.max(...valid.map(x => x.e)));
-      sNote = `期間：<b>${fmtSpan(s0, e0)}</b>`;
-      if (overlaps.length) sNote += `<br><span class="warn">⚠ ${[...new Set(overlaps.map(o => lineName(o.a.j.lineId)))].map(esc).join('、')} で時間帯が重複</span>`;
-    }
-    // 材料作成計画
-    const lots = mat.plans.reduce((t, p) => t + allLots(p).length, 0);
-    const mWarn = mat.plans.filter(p => !(p.lot > 0)).length + mat.plans.reduce((t, p) => t + p.lots.filter(L => L.waste > 0).length, 0) + [...mat.byJob.values()].filter(v => v.err).length
-      + mat.plans.reduce((t, p) => t + p.lots.filter(L => lotErr(L, p)).length, 0);   // ボードで作成する時間帯から外れているカード
-    const now = new Date();
-    const next = mat.plans.flatMap(p => p.lots.map(L => ({ p, L }))).filter(o => o.L.makeLatest >= now).sort((a, b) => a.L.makeLatest - b.L.makeLatest).slice(0, 3);
-    const mNote = next.length ? 'これから作成：' + next.map(o => `<br>${esc(o.p.g.name)}：<b>${esc(o.p.m.name || o.p.m.code)} #${o.L.no}</b> ${o.L.makeEarliest && o.L.makeEarliest > now ? fmtSpan(o.L.makeEarliest, o.L.makeLatest) : fmtDT(o.L.makeLatest) + ' までに'}`).join('')
-      : lots ? 'これから作成するロットはありません（すべて作成時刻を過ぎています）' : '材料を使う作業がありません';
-    // マスター
-    const miss = [];
-    const noRate = state.products.filter(p => !(Number(p.mpm) > 0)).length; if (noRate) miss.push(`m/分 未設定 ${noRate} 品番`);
-    const noUse = state.products.filter(p => p.matCode && !(Number(p.usage) > 0)).length; if (noUse) miss.push(`材料使用量 未設定 ${noUse} 品番`);
-    const noMat = state.products.filter(p => p.matCode && !materialByCode(p.matCode)).length; if (noMat) miss.push(`未登録の材料 ${noMat} 品番`);
-    const noLot = state.materials.filter(m => !(Number(m.lotSize) > 0)).length; if (noLot) miss.push(`ロット量 未設定 ${noLot} 材料`);
-    const missN = noRate + noUse + noMat + noLot;
-    host.innerHTML =
-      tile('schedule', 'gantt', 'ライン別 生産スケジュール', 'ラインごとの作業・ガント・重複・補充タイミング',
-        stat(state.schedule.length, '作業') + stat(state.lines.length, 'ライン') + stat(overlaps.length, '重複', overlaps.length ? 'ng' : 'ok') + stat(tbdJobs, '開始未定') + stat(invalid, '未入力', invalid ? 'ng' : ''), sNote) +
-      tile('materials', 'mat', '材料作成計画', '作成場所（ライン）ごとのロット数と作成する時間帯',
-        stat(lots, 'ロット') + stat(new Set(mat.plans.map(p => p.g.key)).size, '作成場所') + stat(mat.plans.reduce((t, p) => t + allLots(p).filter(L => !lotDay(L)).length, 0), '未配置') + stat(mWarn, '要確認', mWarn ? 'ng' : 'ok'), mNote) +
-      tile('master', 'master', 'マスター', '製品マスター・材料マスターの登録とCSV',
-        stat(state.products.length, '品番') + stat(state.materials.length, '材料') + stat(missN, '未設定', missN ? 'ng' : 'ok'),
-        miss.length ? `<span class="warn">⚠ ${miss.join('、')}</span>` : 'すべての必須項目が設定されています');
+    const tile = (page, ic, title) => `<a class="tile" href="#${page}"><span class="ic">${icon(ic)}</span><h3>${title}</h3><span class="go">${icon('arrow')}</span></a>`;
+    host.innerHTML = tile('schedule', 'gantt', 'ライン別 生産スケジュール') + tile('materials', 'mat', '材料作成計画') + tile('master', 'master', 'マスター');
   }
 
   // ================= ページ切替（#home / #schedule / #materials / #master） =================
