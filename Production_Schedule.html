@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="0.13.1.0">
+<meta name="version" content="0.14.0.0">
 <title>生産スケジュール</title>
 <style>
 /* ---- Material Design 3 風トークン ---- */
@@ -400,6 +400,17 @@ tr.tbdlot td{background:var(--surface-2)}
 td .ro{font-variant-numeric:tabular-nums;color:var(--text-secondary)}
 .pdot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
 .pdot.mdot{border-radius:3px}
+.dragcol{width:36px;padding-left:4px!important;padding-right:0!important}
+.drag-h{width:32px;height:36px;border:0;border-radius:8px;background:transparent;color:var(--text-muted);cursor:grab;touch-action:none;display:inline-grid;place-items:center;padding:0}
+.drag-h:hover,.drag-h:focus-visible{background:var(--state);color:var(--text-primary)}
+.drag-h svg{width:20px;height:20px;fill:currentColor}
+.touch .drag-h{width:40px;height:44px}
+.touch #master th,.touch #master td,.touch #materials th,.touch #materials td{padding-left:5px;padding-right:5px}   /* タブレット：マスターの表を横スクロールなしに（v0.14.0.0） */
+.touch #master .dragcol,.touch #materials .dragcol{padding-left:2px!important}
+.sorting,.sorting *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
+tr.row-drag>td{background:var(--primary-container)!important;color:var(--on-primary-container)}
+tr.row-drag{box-shadow:var(--e2);position:relative;z-index:2}
+tr.row-drag .drag-h{color:var(--on-primary-container)}
 .swatch{display:inline-block;width:28px;height:28px;border-radius:8px;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15);position:relative;overflow:hidden}
 .swatch input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;border:0;padding:0}
 .plegend{display:inline-flex;gap:12px;flex-wrap:wrap}
@@ -623,7 +634,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
 
 <script>
 (() => {
-  const APP_VERSION = '0.13.1.0';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
+  const APP_VERSION = '0.14.0.0';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
   document.getElementById('appVer').textContent = 'v' + APP_VERSION;
   const UNITS = {
     hour:  { label: '時', long: '時間', per: '1時間' },
@@ -658,6 +669,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
   const kgPerUnit = m => m && m.unit === 'g' ? 0.001 : 1;   // 材料の単位1つが何kgか（1m当たり使用量 kg/m → 材料の単位へ換算）
   const ICONS = {"add": "M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z", "del": "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z", "close": "M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z", "prev": "M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z", "next": "M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z", "today": "M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11zM7 11h5v5H7z", "theme": "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 16V5a7 7 0 0 1 0 14z", "warn": "M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z", "ok": "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z", "pack": "M3 5h2V3c-1.1 0-2 .9-2 2zm0 8h2v-2H3v2zm4 8h2v-2H7v2zM3 9h2V7H3v2zm10-6h-2v2h2V3zm6 0v2h2c0-1.1-.9-2-2-2zM5 21v-2H3c0 1.1.9 2 2 2zm-2-4h2v-2H3v2zM9 3H7v2h2V3zm2 18h2v-2h-2v2zm8-8h2v-2h-2v2zm0 8c1.1 0 2-.9 2-2h-2v2zm0-12h2V7h-2v2zm0 8h2v-2h-2v2zm-4 4h2v-2h-2v2zm0-16h2V3h-2v2zM7 17h10V7H7v10z", "down": "M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z", "up": "M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z", "reset": "M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z", "line": "M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z", "gantt": "M3 4h10v3H3zm4 6.5h12v3H7zM5 17h9v3H5z"};
   Object.assign(ICONS, {
+    drag: 'M11 18c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2zm-2-8c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0-6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm6 4c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z',
     home: 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z',
     mat: 'M19.8 18.4 14 10.67V6.5l1.35-1.69c.26-.33.03-.81-.39-.81H9.04c-.42 0-.65.48-.39.81L10 6.5v4.17L4.2 18.4c-.49.66-.02 1.6.8 1.6h14c.82 0 1.29-.94.8-1.6z',
     master: 'M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z',
@@ -795,10 +807,11 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
   function renderTable(rows){
     const t = document.getElementById('master');
     t.tHead.innerHTML = `<tr>
-      <th>色</th><th>製品コード</th><th>製品名</th><th class="num" title="ラインが1分間に流せるメーター数（製品ごとに固定）">1分当たり<br>(m/分)</th>
+      <th class="dragcol" title="つまみをドラッグして順番を入れ替え"></th><th>色</th><th>製品コード</th><th>製品名</th><th class="num" title="ラインが1分間に流せるメーター数（製品ごとに固定）">1分当たり<br>(m/分)</th>
       <th class="num" title="稼働時間がこの間隔に達するごとに補充（0＝補充なし）">補充間隔</th><th>単位</th>
       <th title="この品番で使う材料（材料マスターから選択）">材料</th><th class="num" title="流動1mあたりに使う材料の量（kg）">1m当たり<br>材料使用量(kg/m)</th><th></th></tr>`;
     t.tBodies[0].innerHTML = rows.map((r, i) => `<tr data-i="${i}">
+      ${rowHandle(i, r.p.code)}
       <td><label class="swatch" style="background:${colorOf(r.p)}" title="クリックで色を変更"><input type="color" data-f="color" value="${esc(colorOf(r.p))}" aria-label="ガントの色"></label></td>
       <td><input type="text" data-f="code" value="${esc(r.p.code)}" style="min-width:80px"></td>
       <td><input type="text" data-f="name" value="${esc(r.p.name)}" style="min-width:200px"></td>
@@ -911,11 +924,12 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
   function renderMaterials(){
     const t = document.getElementById('materials');
     const restSel = v => `<select data-f="restUnit">${Object.entries(REST_UNITS).map(([k, l]) => `<option value="${k}" ${k === (v || 'none') ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
-    t.tHead.innerHTML = `<tr><th title="週間ボードのカードの色">色</th><th>材料コード</th><th>材料名</th><th>単位</th><th class="num" title="1回の作成でできる量">1ロットの量</th>
+    t.tHead.innerHTML = `<tr><th class="dragcol" title="つまみをドラッグして順番を入れ替え"></th><th title="週間ボードのカードの色">色</th><th>材料コード</th><th>材料名</th><th>単位</th><th class="num" title="1回の作成でできる量">1ロットの量</th>
       <th class="num" title="作成してから使えるようになるまでの時間（静置しない材料は単位で「（なし）」を選ぶ）">静置時間</th><th>単位</th><th class="num" title="静置が終わってから使い切るまでの日数（0＝期限なし、小数可：0.5＝12時間）">使用期限<br>(日・静置後)</th><th>使用している品番</th><th></th></tr>`;
     t.tBodies[0].innerHTML = state.materials.length ? state.materials.map((m, i) => {
       const users = state.products.filter(p => p.matCode && p.matCode === m.code).map(p => p.code);
       return `<tr data-i="${i}">
+      ${rowHandle(i, m.code)}
       <td><label class="swatch" style="background:${matColor(m)}" title="クリックで色を変更"><input type="color" data-f="color" value="${esc(matColor(m))}" aria-label="材料の色"></label></td>
       <td><input type="text" data-f="code" value="${esc(m.code)}" style="min-width:80px"></td>
       <td><input type="text" data-f="name" value="${esc(m.name)}" style="min-width:160px"></td>
@@ -927,9 +941,78 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
       <td class="num"><input type="number" inputmode="decimal" data-f="shelf" min="0" step="any" value="${esc(m.shelf ?? 0)}" title="0＝期限なし"><span class="unit">日</span></td>
       <td class="mat-cell">${users.length ? esc(users.join('、')) : '<span class="ro">—</span>'}</td>
       <td><button class="icon-btn danger" data-del="${i}" title="${users.length ? '品番で使用中のため削除できません' : '削除'}" aria-label="削除" ${users.length ? 'disabled' : ''}>${icon('del')}</button></td></tr>`;
-    }).join('') : `<tr><td colspan="10" class="empty">材料が登録されていません。「材料を追加」から登録してください</td></tr>`;
+    }).join('') : `<tr><td colspan="11" class="empty">材料が登録されていません。「材料を追加」から登録してください</td></tr>`;
     document.getElementById('matCount').textContent = `${state.materials.length} 材料`;
   }
+  // ================= マスターの行の並べ替え（v0.14.0.0） =================
+  // 音楽のプレイリストのように、行の左のつまみ（⋮⋮）をドラッグして上下に動かす。通り過ぎた行はその場で入れ替わる
+  // ・マウス・指とも、つまみを押した時点でドラッグ開始（つまみ以外の所はスクロール・入力のまま）
+  // ・離すと順番を保存。Esc（またはドラッグの取り消し）で元に戻す。キーボード：つまみにフォーカスして ↑↓
+  // ・順番は配列の並び（state.products／state.materials）。品番・材料の選択欄、凡例、材料作成計画などの並びもこの順になる
+  function rowHandle(i, code){
+    return `<td class="dragcol"><button type="button" class="drag-h" data-move="${i}" title="ドラッグで順番を入れ替え（キーボード：↑↓）" aria-label="${esc(code || '')}（${i + 1}番目）の順番を入れ替え">${icon('drag', '')}</button></td>`;
+  }
+  let rDrag = null;
+  function setupSortable(tbody, getArr){
+    tbody.addEventListener('pointerdown', e => {
+      const h = e.target.closest('.drag-h'); if (!h || rDrag || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      e.preventDefault();
+      const tr = h.closest('tr');
+      rDrag = { tbody, getArr, tr, y: e.clientY, order0: [...tbody.rows].map(r => r.dataset.i).join(',') };
+      try { h.setPointerCapture(e.pointerId); } catch(_) {}
+      tr.classList.add('row-drag'); document.body.classList.add('sorting');
+      rDrag.timer = setInterval(rTick, 30);
+    });
+    tbody.addEventListener('keydown', e => {
+      const h = e.target.closest('.drag-h'); if (!h || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+      e.preventDefault();
+      const a = getArr(), i = +h.dataset.move, j = i + (e.key === 'ArrowUp' ? -1 : 1);
+      if (j < 0 || j >= a.length) return;
+      a.splice(j, 0, a.splice(i, 1)[0]); save(); render();
+      const nh = tbody.querySelector(`.drag-h[data-move="${j}"]`); if (nh) nh.focus();
+    });
+  }
+  function rMove(){
+    const d = rDrag; if (!d) return;
+    const rows = [...d.tbody.rows], top = d.tbody.closest('table').getBoundingClientRect().top;
+    const mid = r => top + r.offsetTop + r.offsetHeight / 2;   // ほかの行の位置（表が基準。動いている途中の transform は見ない）
+    for (let n = 0; n < rows.length; n++){                    // 速く動かしたときは何行でも続けて入れ替える
+      const cur = [...d.tbody.rows], i = cur.indexOf(d.tr), prev = cur[i - 1], next = cur[i + 1];
+      if (prev && d.y < mid(prev)) rSwap(prev, () => d.tbody.insertBefore(d.tr, prev));
+      else if (next && d.y > mid(next)) rSwap(next, () => d.tbody.insertBefore(next, d.tr));
+      else break;
+    }
+  }
+  function rSwap(other, fn){                                   // 入れ替わった行を元の位置から滑らかに動かす
+    const b = other.offsetTop; fn(); const dy = b - other.offsetTop;
+    other.style.transition = 'none'; other.style.transform = `translateY(${dy}px)`;
+    void other.offsetHeight;
+    other.style.transition = 'transform .15s ease'; other.style.transform = '';
+  }
+  function rTick(){                                            // 画面の上下の端では画面をスクロール
+    const d = rDrag; if (!d) return;
+    if (d.y < 70) window.scrollBy(0, -14); else if (d.y > window.innerHeight - 70) window.scrollBy(0, 14);
+    rMove();
+  }
+  function rEnd(apply){
+    const d = rDrag; if (!d) return; rDrag = null;
+    clearInterval(d.timer);
+    d.tr.classList.remove('row-drag'); document.body.classList.remove('sorting');
+    const order = [...d.tbody.rows].map(r => r.dataset.i);
+    if (apply && order.join(',') !== d.order0) {
+      const a = d.getArr(), next = order.map(k => a[+k]);
+      a.splice(0, a.length, ...next); save();
+    }
+    render();
+  }
+  document.addEventListener('pointermove', e => { if (rDrag) { rDrag.y = e.clientY; rMove(); } });
+  document.addEventListener('pointerup', () => rEnd(true));
+  document.addEventListener('pointercancel', () => rEnd(false));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && rDrag) rEnd(false); });
+  document.addEventListener('touchmove', e => { if (rDrag) e.preventDefault(); }, { passive: false });
+  setupSortable(document.querySelector('#master tbody'), () => state.products);
+  setupSortable(document.querySelector('#materials tbody'), () => state.materials);
+
   // ================= 材料の在庫（端数）（v0.12.0.0） =================
   // state.stock = [{ id, matCode, place: 作成場所キー, made: 'YYYY-MM-DDTHH:MM', qty: 量（材料の単位） }]
   function renderStock(){
