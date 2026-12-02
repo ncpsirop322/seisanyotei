@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="0.14.0.0">
+<meta name="version" content="0.14.0.1">
 <title>生産スケジュール</title>
 <style>
 /* ---- Material Design 3 風トークン ---- */
@@ -275,6 +275,8 @@ input.need::placeholder{color:var(--critical)}
 #gantt,.jtray{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .g-hit{cursor:grab}
 .g-hit.g-dragging{opacity:.3}
+.g-hit.g-press .g-bar{stroke:var(--text-primary);stroke-width:3;filter:brightness(1.08)}   /* 押した（つかんだ）とき（v0.14.0.1） */
+body.g-grabbing,body.g-grabbing *{cursor:grabbing!important}
 .g-prev{fill:none;stroke:var(--text-primary);stroke-width:2;stroke-dasharray:6 4;pointer-events:none}
 .g-prev-fill{opacity:.55;pointer-events:none}
 .jtray-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:4px 0 6px}
@@ -287,13 +289,17 @@ input.need::placeholder{color:var(--critical)}
 .jcard b{font-size:14px;font-weight:600}
 .jcard span{font-size:12px;opacity:.9}
 .jcard.g-dragging{opacity:.3}
+.jcard.g-press{border-color:var(--text-primary)}
 #stockTbl select{max-width:150px}
 #stockTbl td.when{min-width:120px}
 .touch #stockTbl select{max-width:120px}
 .touch #stockTbl input[type=number]{width:70px}
 .touch #stockTbl td.when{min-width:112px}
 .touch #stockTbl th,.touch #stockTbl td{padding-left:5px;padding-right:5px}
-.jghost{position:fixed;z-index:60;pointer-events:none;opacity:.92;box-shadow:var(--e2)}
+.jghost{position:fixed;z-index:60;pointer-events:none;opacity:.94;box-shadow:0 10px 24px rgba(0,0,0,.28),0 3px 8px rgba(0,0,0,.18);transform:scale(1.05) rotate(-1.5deg);transform-origin:var(--gx,50%) var(--gy,50%);animation:gLift .14s ease-out}
+@keyframes gLift{from{transform:scale(1) rotate(0);box-shadow:var(--e1)}}   /* 持ち上げる動き（v0.14.0.1） */
+.gbar-ghost{opacity:.86;display:flex;align-items:center;gap:6px;padding:0 10px;border-radius:8px;border:2px solid var(--surface-1);font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;box-sizing:border-box}
+.gbar-ghost span{font-weight:400;opacity:.9;overflow:hidden;text-overflow:ellipsis}
 .g-bar{fill:var(--series-1)}
 .g-hit:hover .g-bar{filter:brightness(.88)}
 .g-ov{fill:url(#hatch);stroke:var(--critical);stroke-width:2}
@@ -634,7 +640,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
 
 <script>
 (() => {
-  const APP_VERSION = '0.14.0.0';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
+  const APP_VERSION = '0.14.0.1';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
   document.getElementById('appVer').textContent = 'v' + APP_VERSION;
   const UNITS = {
     hour:  { label: '時', long: '時間', per: '1時間' },
@@ -1918,12 +1924,25 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
   function gStart(){
     const d = gDrag; d.on = true; d.pan0 = gPan;
     document.getElementById('tip').style.display = 'none';
-    d.el.classList.add('g-dragging');
+    d.el.classList.remove('g-press'); d.el.classList.add('g-dragging');
+    document.body.classList.add('g-grabbing');
+    // つかんだ物（カード・バー）を持ち上げて、ポインターについて動かす（置き先は点線の枠で示す）
+    let g, r;
     if (d.kind === 'card') {
-      const r = d.el.getBoundingClientRect(), g = d.el.cloneNode(true);
-      g.classList.remove('g-dragging'); g.classList.add('jghost'); g.style.left = r.left + 'px'; g.style.top = r.top + 'px';
-      document.body.appendChild(g); Object.assign(d, { ghost: g, dx: d.x0 - r.left, dy: d.y0 - r.top });
+      r = d.el.getBoundingClientRect(); g = d.el.cloneNode(true);
+      g.classList.remove('g-dragging', 'g-press'); g.classList.add('jghost');
+    } else {
+      const x = gGeo && gGeo.jobs.get(d.id), br = d.el.querySelector('.g-bar').getBoundingClientRect(), c = x ? colorOf(x.p) : 'var(--series-1)';
+      const w = Math.max(90, Math.min(360, br.width));            // とても長い・短いバーは持ちやすい幅にする
+      const left = Math.max(br.left, Math.min(d.x0 - 24, br.right - w));   // つかんだ所がゴーストの中に入るように
+      r = { left, top: br.top, width: w, height: br.height };
+      g = document.createElement('div'); g.className = 'jghost gbar-ghost';
+      g.style.cssText = `width:${w}px;height:${br.height}px;background:${c};color:${inkFor(c)}`;
+      g.innerHTML = x ? `${esc(x.p.code)}<span>${esc(x.p.name || '')}</span>` : '';
     }
+    g.style.left = r.left + 'px'; g.style.top = r.top + 'px';
+    g.style.setProperty('--gx', (d.x0 - r.left) + 'px'); g.style.setProperty('--gy', (d.y0 - r.top) + 'px');
+    document.body.appendChild(g); Object.assign(d, { ghost: g, dx: d.x0 - r.left, dy: d.y0 - r.top });
     if (d.touch && navigator.vibrate) try { navigator.vibrate(15); } catch(_) {}
     gMove();
   }
@@ -1977,6 +1996,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     if (d.raf) clearTimeout(d.raf);
     const pan = gPan; gPan = 0;
     if (d.ghost) d.ghost.remove();
+    d.el.classList.remove('g-press'); document.body.classList.remove('g-grabbing');
     if (!d.on) return;
     gClickBlock = Date.now();
     document.getElementById('tip').style.display = 'none';
@@ -1999,6 +2019,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     if (!bar && !card) return;
     if (e.pointerType === 'mouse') e.preventDefault();          // 文字の選択を始めない
     gDrag = { kind: bar ? 'bar' : 'card', id: bar ? bar.dataset.id : card.dataset.jid, el: bar || card, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, on: false, touch: e.pointerType !== 'mouse' };
+    if (!gDrag.touch) { gDrag.el.classList.add('g-press'); document.body.classList.add('g-grabbing'); }   // マウス：押した時点で「つかんだ」表示（指は長押しが決まってから）
     if (gDrag.touch) gDrag.timer = setTimeout(() => { if (gDrag && !gDrag.on) gStart(); }, 300);
   });
   document.addEventListener('pointermove', e => {
