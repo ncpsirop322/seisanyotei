@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="0.12.0.0">
+<meta name="version" content="0.13.0.0">
 <title>生産スケジュール</title>
 <style>
 /* ---- Material Design 3 風トークン ---- */
@@ -244,6 +244,8 @@ input.need::placeholder{color:var(--critical)}
 .sched-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
 .gctl{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-left:auto}
 .gctl .seg{margin-right:8px}
+.dstart{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--text-secondary);margin-right:10px}
+.dstart select{color:var(--text-primary)}
 
 /* お知らせ（アラート） */
 .alertbox{display:flex;gap:12px;background:var(--crit-bg);color:var(--on-crit-bg);border-radius:12px;padding:12px 16px;margin-bottom:16px}
@@ -481,6 +483,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     <div class="sched-bar">
       <div class="lines-edit" id="linesEdit"></div>
       <div class="gctl">
+        <label class="dstart" title="ガントの「時」「日」表示で、1日をこの時刻から区切ります（例：8時 → 8:00〜翌8:00）">1日の始まり<select id="dayStartSel" aria-label="1日の始まりの時刻"></select></label>
         <div class="seg" role="group" aria-label="タイムラインの表示単位" id="gScaleSeg">
           <button data-gs="fit">全体</button><button data-gs="hour">時</button><button data-gs="day">日</button>
         </div>
@@ -620,7 +623,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
 
 <script>
 (() => {
-  const APP_VERSION = '0.12.0.0';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
+  const APP_VERSION = '0.13.0.0';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
   document.getElementById('appVer').textContent = 'v' + APP_VERSION;
   const UNITS = {
     hour:  { label: '時', long: '時間', per: '1時間' },
@@ -672,6 +675,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
       { code: 'P-003', name: 'センサーユニット', mpm: 0.3, color: '#00b894', refill: 40, refillUnit: 'min',  matCode: 'M-03', usage: 0.3 },
     ],
     matColorFromProduct: true,
+    dayStart: 0,                 // ガントの1日の始まり（時。0〜23。v0.13.0.0）
     lotKeyVer: 2,                // 週間ボードの配置のキーの形（2＝作業にひも付け。v0.9.0.0）
     stock: [ { id: 'S1', matCode: 'M-01', place: 'L:L1', made: '2026-11-25T18:00', qty: 8 } ],   // 材料の在庫（端数）。place＝作成場所キー、made＝作成日時、qty＝量（材料の単位）
     halfLines: { L2: true },     // 週間ボードで午前／午後に分けるライン（サンプル：ラインB）   // 材料の最初の色を品番の色にした版（移行の判定用）
@@ -735,7 +739,8 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
         s.products.forEach((p, i) => { if (!p.color) p.color = PALETTE[i % PALETTE.length]; });
         // 材料（追加機能）：材料マスターが無い版は空で開始。品番は「材料なし」とし、スケジュールの計算結果は変えない
         if (!Array.isArray(s.materials)) s.materials = [];
-        if (!Array.isArray(s.stock)) s.stock = [];                                   // 材料の在庫（v0.12.0.0）：無い版は空（計算結果は変わらない）
+        if (!Array.isArray(s.stock)) s.stock = [];
+        if (!(Number(s.dayStart) >= 0 && Number(s.dayStart) < 24)) s.dayStart = 0;   // 1日の始まり（v0.13.0.0）：無い版は 0時（表示は変わらない）                                   // 材料の在庫（v0.12.0.0）：無い版は空（計算結果は変わらない）
         s.lines.forEach(l => { if (l.place === undefined) l.place = ''; });   // 材料の作成場所（空＝ライン単独）
         s.products.forEach(p => { if (p.matCode === undefined) p.matCode = ''; if (p.usage === undefined) p.usage = ''; });
         s.materials.forEach(m => {
@@ -1654,36 +1659,42 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
   const addDays = (d, n) => { const r = new Date(d); r.setDate(r.getDate() + n); return r; };
   const ymd = d => `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
   const mdw = d => `${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]})`;
+  // 1日の始まり（時）：「時」「日」表示は、この時刻で日を区切る（例：8 → 8:00〜翌8:00 を その日 とする）
+  const dayStartH = () => { const v = Math.floor(Number(state.dayStart)); return v >= 0 && v < 24 ? v : 0; };
+  const prodDay = d => { const r = new Date(d); r.setHours(r.getHours() - dayStartH()); r.setHours(0,0,0,0); return r; };   // その時刻が属する日（0:00の日付）
+  const dayAt = day => { const r = new Date(day); r.setHours(dayStartH(), 0, 0, 0); return r; };                        // その日の始まりの時刻
   function ganttWindow(vj){
     const sc = state.gScale || 'fit';
     if (!vj.length){                                         // 開始の決まった作業が無い（未定の作業を置くために空のガントを出す）
-      const a = state.gAnchor && sc !== 'fit' ? new Date(state.gAnchor + 'T00:00') : new Date(); a.setHours(0,0,0,0);
-      if (sc === 'day') { const mon = addDays(a, -((a.getDay() + 6) % 7)); return [mon, addDays(mon, 6)]; }
-      return [a, addDays(a, 1)];
+      const a = state.gAnchor && sc !== 'fit' ? new Date(state.gAnchor + 'T00:00') : prodDay(new Date());
+      if (sc === 'day') { const mon = addDays(a, -((a.getDay() + 6) % 7)); return [dayAt(mon), dayAt(addDays(mon, 6))]; }
+      return [dayAt(a), dayAt(addDays(a, 1))];
     }
     if (sc === 'fit'){
       const t0 = new Date(Math.min(...vj.map(x => x.s))); t0.setMinutes(0,0,0); t0.setHours(t0.getHours() - 1);
       const t1 = new Date(Math.ceil(Math.max(...vj.map(x => x.e)) / 3600e3) * 3600e3 + 3600e3);
       return [t0, t1];
     }
-    const a = state.gAnchor ? new Date(state.gAnchor + 'T00:00') : new Date(Math.min(...vj.map(x => x.s)));
-    a.setHours(0,0,0,0);
-    if (sc === 'hour') return [a, addDays(a, 1)];          // 0:00〜24:00
+    const a = state.gAnchor ? new Date(state.gAnchor + 'T00:00') : prodDay(new Date(Math.min(...vj.map(x => x.s))));
+    if (sc === 'hour') return [dayAt(a), dayAt(addDays(a, 1))];          // 始まりの時刻〜翌日の始まりの時刻（0時なら 0:00〜24:00）
     const mon = addDays(a, -((a.getDay() + 6) % 7));
-    return [mon, addDays(mon, 6)];                           // 月〜土（日曜なし）
+    return [dayAt(mon), dayAt(addDays(mon, 6))];                           // 月〜土（日曜なし）。各日は始まりの時刻から
   }
   function ganttTicks(t0, t1, pxPerH){
     const sc = state.gScale || 'fit', major = [], minor = [];
+    const DS = dayStartH();
+    // 小区切りは始まりの時刻から step 時間ごと（始まりの時刻そのものは大区切りの線）
     const eachHour = (step, lab) => { const t = new Date(t0); t.setMinutes(0,0,0); if (t < t0) t.setHours(t.getHours()+1);
-      for (; t <= t1; t.setHours(t.getHours() + 1)) if (t.getHours() % step === 0 && t.getHours() !== 0) minor.push({ t: new Date(t), label: lab(t) }); };
-    const eachDay = (fn) => { const d = new Date(t0); d.setHours(0,0,0,0); if (d < t0) d.setDate(d.getDate()+1); for (; d <= t1; d.setDate(d.getDate()+1)) fn(new Date(d)); };
+      for (; t <= t1; t.setHours(t.getHours() + 1)) { const h = (t.getHours() - DS + 24) % 24; if (h % step === 0 && h !== 0) minor.push({ t: new Date(t), label: lab(t) }); } };
+    const eachDay = (fn) => { const d = new Date(t0); d.setHours(DS,0,0,0); if (d < t0) d.setDate(d.getDate()+1); for (; d <= t1; d.setDate(d.getDate()+1)) fn(new Date(d)); };
+    const hLab = t => DS && t.getHours() === 0 ? `${t.getMonth()+1}/${t.getDate()} 0時` : `${t.getHours()}時`;   // 日付が変わる所は日付も
     if (sc === 'hour'){
       major.push({ t: t0, label: mdw(t0), edge: true });
       eachDay(d => { if (+d !== +t0) major.push({ t: d, label: mdw(d) }); });
-      eachHour(pxPerH >= 34 ? 1 : 2, t => `${t.getHours()}時`);
+      eachHour(pxPerH >= 34 ? 1 : 2, hLab);
     } else if (sc === 'day'){
       eachDay(d => major.push({ t: d, label: mdw(d) }));
-      eachHour(pxPerH * 6 >= 30 ? 6 : 12, t => `${t.getHours()}時`);
+      eachHour(pxPerH * 6 >= 30 ? 6 : 12, t => `${t.getHours()}時`);   // 日表示：始まりから6時間（または12時間）ごと
     } else if (sc === 'week'){
       eachDay(d => {
         if (d.getDay() === 1) major.push({ t: d, label: `${d.getMonth()+1}/${d.getDate()}〜 の週` });
@@ -1695,21 +1706,25 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
       const stepH = [1,2,3,6,12].find(h => pxPerH * h >= 44);
       if (stepH) eachHour(stepH, t => `${pad2(t.getHours())}:00`);
     }
-    if (sc !== 'hour' && sc !== 'week' && (t0.getHours() || t0.getMinutes())){
+    if (sc !== 'hour' && sc !== 'week' && (t0.getHours() !== DS || t0.getMinutes())){
       const first = major[0];
-      if (!first || (first.t - t0) / 3600e3 * pxPerH > 80) major.unshift({ t: t0, label: mdw(t0), edge: true });
+      if (!first || (first.t - t0) / 3600e3 * pxPerH > 80) major.unshift({ t: t0, label: mdw(prodDay(t0)), edge: true });
     }
     return { major, minor };
   }
   function rangeLabel(t0, t1){
     const sc = state.gScale || 'fit';
-    if (sc === 'hour') return `${t0.getFullYear()}/${mdw(t0)}`;
-    const e = new Date(t1 - 1);
-    return `${t0.getFullYear()}/${mdw(t0)} 〜 ${mdw(e)}`;
+    const DS = dayStartH();
+    if (sc === 'hour') return `${t0.getFullYear()}/${mdw(t0)}${DS ? `（${DS}:00〜翌${DS}:00）` : ''}`;
+    const e = sc === 'day' ? prodDay(new Date(t1 - 1)) : new Date(t1 - 1);
+    return `${t0.getFullYear()}/${mdw(t0)} 〜 ${mdw(e)}${sc === 'day' && DS ? `（各日 ${DS}:00 から）` : ''}`;
   }
 
   function renderGantt(jobs, overlaps){
     const host = document.getElementById('gantt');
+    const dsSel = document.getElementById('dayStartSel'), DS = dayStartH();
+    if (!dsSel.options.length) dsSel.innerHTML = Array.from({ length: 24 }, (_, h) => `<option value="${h}">${h}時</option>`).join('');
+    dsSel.value = String(DS);
     if (!['fit','hour','day'].includes(state.gScale)) state.gScale = 'fit';
     const sc = state.gScale;
     document.querySelectorAll('#gScaleSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.gs === sc));
@@ -1893,14 +1908,15 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     const b = e.target.closest('button'); if (!b) return;
     state.gScale = b.dataset.gs; save(); render();
   });
+  document.getElementById('dayStartSel').addEventListener('change', e => { state.dayStart = Number(e.target.value) || 0; save(); render(); });
   document.querySelectorAll('[data-gnav]').forEach(b => b.addEventListener('click', () => {
     const sc = state.gScale || 'fit'; if (sc === 'fit') return;
     const n = +b.dataset.gnav;
     let a;
-    if (n === 0) a = new Date();
+    if (n === 0) a = prodDay(new Date());
     else {
       const vj = computeJobs().jobs.filter(x => x.valid);
-      a = state.gAnchor ? new Date(state.gAnchor + 'T00:00') : (vj.length ? new Date(Math.min(...vj.map(x => x.s))) : new Date());
+      a = state.gAnchor ? new Date(state.gAnchor + 'T00:00') : prodDay(vj.length ? new Date(Math.min(...vj.map(x => x.s))) : new Date());
       a = addDays(a, n * ({ hour: 1, day: 7 })[sc]);
     }
     state.gAnchor = ymd(a); save(); render();

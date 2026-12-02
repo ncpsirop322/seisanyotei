@@ -1,7 +1,7 @@
 # CLAUDE.md — 生産スケジュール（Production_Schedule）引継ぎ
 
 > このファイルは Claude Code が作業開始時に読み込む、プロジェクトの引継ぎ資料です。
-> 2026-12-02 時点（アプリ v0.12.0.0）。ここに書いた運用ルールを守って作業してください。
+> 2026-12-02 時点（アプリ v0.13.0.0）。ここに書いた運用ルールを守って作業してください。
 
 ---
 
@@ -48,7 +48,7 @@
   - ビルド：計算や動きが変わる仕様変更・不具合修正
   - リビジョン：見た目・文言・サンプル値など、計算や動きが変わらない修正
   - ある桁を上げたら、右の桁は 0 に戻す
-- 版番号は `Production_Schedule.html` の `const APP_VERSION` と `<meta name="version">` の両方に書く（画面右上に `v0.12.0.0` の形で表示）。
+- 版番号は `Production_Schedule.html` の `const APP_VERSION` と `<meta name="version">` の両方に書く（画面右上に `v0.13.0.0` の形で表示）。
 - 変更ごとに必ず：版番号、`versions/` のコピー3点、`CHANGELOG.md`、`作業ログ.md`、`docs/02_設計仕様.md` を更新する。
 
 ---
@@ -84,7 +84,7 @@ python3 tools/release.py --version 0.8.0.4 --title "○○を△△に" --notes 
 
 ---
 
-## 4. 現在の仕様（v0.12.0.0）
+## 4. 現在の仕様（v0.13.0.0）
 
 詳細は `docs/02_設計仕様.md`。要点：
 
@@ -98,7 +98,7 @@ python3 tools/release.py --version 0.8.0.4 --title "○○を△△に" --notes 
 - 重複：同じライン内だけ、厳密な不等号（終了＝次の開始は重複にしない）。補充：開始から補充間隔の倍数（終了ちょうどは含めない）、ラインは止めない。
 - 作業の**開始は「未定」にできる**（`start: ''`）。作業を追加すると開始は未定。未定の作業は所要時間のみ表示し、ガント・重複・補充には含めない。「未定」ボタンでそのラインの最後の作業の終了時刻を入れる、✕で未定に戻す。
 - 作業一覧は**ラインごとの見出し**（件数・「このラインに作業を追加」）で区切る。列：状態／ライン／品番（幅は最長の品番に合わせる）／流動m／m/分／開始／所要時間／開始〜終了／材料／削除（補充タイミング列は廃止、▼はガントのみ）。
-- ガント：全体／時（0〜24時）／日（月〜土）。品番ごとの色、重複は赤斜線、▼補充。大きめ（行84px）。
+- ガント：全体／時（1日の始まり〜翌日の始まり）／日（月〜土）。**1日の始まり**（`state.dayStart`、0〜23時、既定0。v0.13.0.0）で日を区切る（8時なら 7:30 は前日の扱い）。計算・週間ボードには関係しない。品番ごとの色、重複は赤斜線、▼補充。大きめ（行84px）。
 - **ガントで直接動かす**（v0.11.0.0）：バーを左右にスライドで開始時刻、上下でライン。ガントの上の「開始未定の作業」置き場のカードをラインに落とすと開始時刻が決まり、バーを置き場に戻すと未定。10分刻み、重なっても置ける。マウスは4pxで開始、指は長押し0.3秒。
 
 ### 4.3 材料作成計画
@@ -114,8 +114,8 @@ python3 tools/release.py --version 0.8.0.4 --title "○○を△△に" --notes 
 
 ### 4.4 データ
 - localStorage キー **`product-leadtime-dashboard-v2`**（v1 は読まない）、テーマは `product-leadtime-dashboard-v1-theme`。
-- `state`：`products[{code,name,mpm,color,refill,refillUnit,matCode,usage}]`、`materials[{code,name,unit,lotSize,rest,restUnit,shelf,color}]`、`lines[{id,name,place}]`、`schedule[{id,lineId,code,meters,start}]`、`gScale`、`gAnchor`、`matView`、`boardWeek`、`lotPlan`、`lotKeyVer`、`lotLost`、`stock[{id,matCode,place,made,qty}]`、`halfLines`、`matColorFromProduct` ほか旧機能の名残（`settings`、`unit`）。
-- `load()` の移行処理一覧は設計仕様書 §4.2（手順1〜19。18 は `load()` でなく最初の材料計算時に `syncLotPlan()` で行う）。CSV：製品マスター・材料マスターそれぞれ書き出し／読み込み（UTF-8／Shift_JIS、見出しの列名で判定）。
+- `state`：`products[{code,name,mpm,color,refill,refillUnit,matCode,usage}]`、`materials[{code,name,unit,lotSize,rest,restUnit,shelf,color}]`、`lines[{id,name,place}]`、`schedule[{id,lineId,code,meters,start}]`、`gScale`、`gAnchor`、`matView`、`boardWeek`、`lotPlan`、`lotKeyVer`、`lotLost`、`stock[{id,matCode,place,made,qty}]`、`dayStart`、`halfLines`、`matColorFromProduct` ほか旧機能の名残（`settings`、`unit`）。
+- `load()` の移行処理一覧は設計仕様書 §4.2（手順1〜20。18 は `load()` でなく最初の材料計算時に `syncLotPlan()` で行う）。CSV：製品マスター・材料マスターそれぞれ書き出し／読み込み（UTF-8／Shift_JIS、見出しの列名で判定）。
 
 ---
 
