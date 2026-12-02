@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="0.14.1.1">
+<meta name="version" content="0.14.1.2">
 <title>生産スケジュール</title>
 <style>
 /* ---- Material Design 3 風トークン ---- */
@@ -15,7 +15,7 @@
   --primary:#1b64be; --on-primary:#ffffff; --primary-container:#d6e5fb; --on-primary-container:#0b2f5c;
   --series-1:#257de0; --series-1-hover:#1b64be; --accent-bg:#e8f1fc;
   --critical:#c62828; --crit-bg:#fdecea; --on-crit-bg:#5f1412; --good:#1e7d32; --good-bg:#e7f4e9;
-  --tip-bg:#2f3033; --tip-fg:#f2f2f2;
+  --tip-bg:#2f3033; --tip-fg:#f2f2f2; --tip-warn:#ff8a80;
   --e1:0 1px 2px rgba(16,24,40,.12),0 1px 3px 1px rgba(16,24,40,.06);
   --e2:0 1px 2px rgba(16,24,40,.14),0 2px 6px 2px rgba(16,24,40,.08);
   --state:rgba(27,100,190,.08);
@@ -29,7 +29,7 @@
     --primary:#a8c8fb; --on-primary:#062e6f; --primary-container:#1f3f6b; --on-primary-container:#d6e5fb;
     --series-1:#338ced; --series-1-hover:#6aabf1; --accent-bg:#16263a;
     --critical:#f28b82; --crit-bg:#3b1a19; --on-crit-bg:#fadbd8; --good:#81c995; --good-bg:#183222;
-    --tip-bg:#e4e6eb; --tip-fg:#1b1c1f;
+    --tip-bg:#e4e6eb; --tip-fg:#1b1c1f; --tip-warn:#c62828;
     --e1:0 1px 2px rgba(0,0,0,.5),0 1px 3px 1px rgba(0,0,0,.3);
     --e2:0 1px 2px rgba(0,0,0,.5),0 2px 6px 2px rgba(0,0,0,.3);
     --state:rgba(168,200,251,.10);
@@ -43,7 +43,7 @@
   --primary:#a8c8fb; --on-primary:#062e6f; --primary-container:#1f3f6b; --on-primary-container:#d6e5fb;
   --series-1:#338ced; --series-1-hover:#6aabf1; --accent-bg:#16263a;
   --critical:#f28b82; --crit-bg:#3b1a19; --on-crit-bg:#fadbd8; --good:#81c995; --good-bg:#183222;
-  --tip-bg:#e4e6eb; --tip-fg:#1b1c1f;
+  --tip-bg:#e4e6eb; --tip-fg:#1b1c1f; --tip-warn:#c62828;
   --e1:0 1px 2px rgba(0,0,0,.5),0 1px 3px 1px rgba(0,0,0,.3);
   --e2:0 1px 2px rgba(0,0,0,.5),0 2px 6px 2px rgba(0,0,0,.3);
   --state:rgba(168,200,251,.10);
@@ -331,6 +331,23 @@ body.g-grabbing,body.g-grabbing *{cursor:grabbing!important}
 .tip{position:absolute;pointer-events:none;background:var(--tip-bg);color:var(--tip-fg);border-radius:8px;padding:10px 12px;font-size:12px;line-height:1.6;box-shadow:var(--e2);white-space:nowrap;display:none;z-index:50}
 .tip b{display:block;margin-bottom:2px;font-weight:600}
 .tip .k{opacity:.7}
+/* ガントの詳細（v0.14.1.2）：見出し（色・品番・品名・ライン）＋ 見出し／値の2列 */
+.tip.g-tip{padding:12px 14px;border-radius:12px;font-size:13px;line-height:1.45;min-width:230px;box-shadow:0 6px 20px rgba(0,0,0,.28)}
+.t-head{display:flex;align-items:center;gap:8px;padding-bottom:9px;margin-bottom:9px;border-bottom:1px solid color-mix(in srgb,currentColor 18%,transparent)}
+.t-sw{flex:none;width:12px;height:12px;border-radius:4px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+.t-code{font-size:15px;font-weight:700}
+.t-name{opacity:.8}
+.t-line{margin-left:auto;padding-left:12px;font-size:11px;font-weight:600}
+.t-line span{display:inline-block;padding:1px 8px;border-radius:9px;background:color-mix(in srgb,currentColor 14%,transparent)}
+.t-grid{display:grid;grid-template-columns:auto 1fr;column-gap:14px;row-gap:6px;align-items:baseline}
+.t-k{font-size:12px;opacity:.62}
+.t-v{font-weight:600;font-variant-numeric:tabular-nums}
+.t-v small{font-size:12px;font-weight:400;opacity:.7;margin-left:6px}
+.t-v .t-sub{display:block;font-size:12px;font-weight:400;opacity:.7;margin-top:1px}
+.t-warn,.t-warn .t-k{color:var(--tip-warn);opacity:1}
+.touch .tip.g-tip{font-size:15px}
+.touch .t-code{font-size:17px}
+.touch .t-k,.touch .t-v small,.touch .t-v .t-sub{font-size:13px}
 
 /* テーブル */
 .tablewrap{overflow:auto;border:1px solid var(--border);border-radius:12px}
@@ -670,7 +687,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
 
 <script>
 (() => {
-  const APP_VERSION = '0.14.1.1';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
+  const APP_VERSION = '0.14.1.2';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
   document.getElementById('appVer').textContent = 'v' + APP_VERSION;
   const UNITS = {
     hour:  { label: '時', long: '時間', per: '1時間' },
@@ -1937,14 +1954,21 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     host.innerHTML = s;
     gGeo = { t0: +t0, t1: +t1, W, H, padL, padR, padT, laneH, jobs: new Map(jobs.map(v => [v.j.id, v])) };
     const tip = document.getElementById('tip');
+    // 詳細の見出し：品番の色・品番・品名（pre があれば品番の前に）・ライン
+    const tipHead = (p, lineId, pre) => `<div class="t-head"><span class="t-sw" style="background:${colorOf(p)}"></span><span class="t-code">${pre ? esc(pre) + '　' : ''}${esc(p.code)}</span><span class="t-name">${esc(p.name || '')}</span><span class="t-line"><span>${esc(lineName(lineId))}</span></span></div>`;
     host.querySelectorAll('.g-hit').forEach(g => {
       g.addEventListener('mousemove', ev => {
         const j = vj.find(v => v.j.id === g.dataset.id);
-        tip.innerHTML = `<b>${esc(lineName(j.j.lineId))}　${esc(j.p.code)} ${esc(j.p.name)}</b><span class="k">時間：</span>${fmtSpan(j.s, j.e)}<br><span class="k">所要：</span>${fmt(j.min)} 分（${fmt(j.min/60)} 時間）<br><span class="k">計算：</span>${fmt(j.rate.meters)} m ÷ ${fmt(j.rate.mpm)} m/分（マスター）` +
-          (() => { const v = lastMat && lastMat.byJob.get(j.j.id); return v && !v.err ? `<br><span class="k">材料：</span>${esc(v.m.code)} ${esc(v.m.name)} ${fmtQty(v.use, v.m)}${v.lots.length || (v.stocks && v.stocks.length) ? `（${[v.stocks && v.stocks.length ? '在庫' : '', v.lots.length ? 'ロット ' + lotRange(v.lots) : ''].filter(Boolean).join('＋')}）` : ''}` : ''; })() +
-          (j.refills.length ? `<br><span class="k">補充：</span>${j.refills.length}回（${fmt(j.p.refill)}${REFILL_UNITS[j.p.refillUnit||'hour']}ごと）` : '') +
-          (j.conflicts.length ? `<br><span style="color:var(--critical);font-weight:600">⚠ 重複：${j.conflicts.map(o => fmtSpan(o.s, o.e)).join('、')}</span>` : '');
-        tip.style.display = 'block';
+        // 詳細（v0.14.1.2：計算の行は出さない。見出し＋見出し／値の2列で見やすく）
+        const m = Math.round(j.min), v = lastMat && lastMat.byJob.get(j.j.id);
+        const row = (k, val, cls = '') => `<span class="t-k${cls}">${k}</span><span class="t-v${cls}">${val}</span>`;
+        tip.innerHTML = tipHead(j.p, j.j.lineId) + '<div class="t-grid">' +
+          row('時間', fmtSpan(j.s, j.e)) +
+          row('所要', `${Math.floor(m / 60)}時間${pad2(m % 60)}分<small>${fmt(j.min)} 分</small>`) +
+          (v && !v.err ? row('材料', `${esc(v.m.name || v.m.code)} ${fmtQty(v.use, v.m)}<span class="t-sub">${esc(v.m.code)}${v.lots.length || (v.stocks && v.stocks.length) ? '・' + [v.stocks && v.stocks.length ? '在庫' : '', v.lots.length ? 'ロット ' + lotRange(v.lots) : ''].filter(Boolean).join('＋') : ''}</span>`) : '') +
+          (j.refills.length ? row('補充', `${j.refills.length}回<small>${fmt(j.p.refill)}${REFILL_UNITS[j.p.refillUnit||'hour']}ごと</small>`) : '') +
+          (j.conflicts.length ? row('⚠ 重複', j.conflicts.map(o => fmtSpan(o.s, o.e)).join('<br>'), ' t-warn') : '') + '</div>';
+        tip.classList.add('g-tip'); tip.style.display = 'block';
         const tw = tip.offsetWidth; let left = ev.clientX + 14; if (left + tw > window.innerWidth - 8) left = ev.clientX - tw - 14;
         tip.style.left = left + window.scrollX + 'px'; tip.style.top = ev.clientY + window.scrollY + 14 + 'px';
       });
@@ -1954,8 +1978,11 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     host.querySelectorAll('.g-rf').forEach(g => {
       g.addEventListener('mousemove', ev => {
         const j = vj.find(v => v.j.id === g.dataset.id), k = +g.dataset.k;
-        tip.innerHTML = `<b>▼ 補充 ${k+1}回目 ／ 全${j.refills.length}回</b><span class="k">時刻：</span>${fmtDT(j.refills[k])}<br><span class="k">作業：</span>${esc(lineName(j.j.lineId))}　${esc(j.p.code)} ${esc(j.p.name)}<br><span class="k">補充間隔：</span>${fmt(j.p.refill)} ${REFILL_UNITS[j.p.refillUnit||'hour']}ごと`;
-        tip.style.display = 'block';
+        tip.innerHTML = tipHead(j.p, j.j.lineId, `▼ 補充 ${k+1}回目`) + '<div class="t-grid">' +
+          `<span class="t-k">時刻</span><span class="t-v">${fmtDT(j.refills[k])}</span>` +
+          `<span class="t-k">回数</span><span class="t-v">${k+1}回目<small>全${j.refills.length}回</small></span>` +
+          `<span class="t-k">間隔</span><span class="t-v">${fmt(j.p.refill)} ${REFILL_UNITS[j.p.refillUnit||'hour']}ごと</span></div>`;
+        tip.classList.add('g-tip'); tip.style.display = 'block';
         const tw = tip.offsetWidth; let left = ev.clientX + 14; if (left + tw > window.innerWidth - 8) left = ev.clientX - tw - 14;
         tip.style.left = left + window.scrollX + 'px'; tip.style.top = ev.clientY + window.scrollY + 14 + 'px';
       });
@@ -2050,7 +2077,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
       if (t && t.tray && d.kind === 'bar') { d.drop = { tray: true }; tip.innerHTML = '<b>開始を未定に戻す</b>'; }
       else tip.innerHTML = '<b>ここには置けません</b>';
     }
-    tip.style.display = 'block';
+    tip.classList.remove('g-tip'); tip.style.display = 'block';   // ドラッグ中は小さい表示のまま
     tip.style.left = d.x + 16 + window.scrollX + 'px'; tip.style.top = d.y + 18 + window.scrollY + 'px';
     if (d.touch) { if (d.y < 70) window.scrollBy(0, -14); else if (d.y > window.innerHeight - 70) window.scrollBy(0, 14); }
     if (d.pdir && !d.raf) { d.pt = d.pt || performance.now(); d.raf = setTimeout(gPanStep, 20); }
