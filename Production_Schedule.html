@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="0.14.0.2">
+<meta name="version" content="0.14.1.0">
 <title>生産スケジュール</title>
 <style>
 /* ---- Material Design 3 風トークン ---- */
@@ -200,6 +200,20 @@ svg.i{width:18px;height:18px;fill:currentColor;flex:none}
 .btn.tonal{background:var(--primary-container);border-color:transparent;color:var(--on-primary-container)}
 .btn.text{border-color:transparent;padding:0 12px}
 .btn.danger{color:var(--critical)}
+.btn.danger-fill{background:var(--critical);border-color:var(--critical);color:#fff}
+.btn.danger-fill:hover{box-shadow:var(--e1);filter:brightness(1.08)}
+/* 確認ダイアログ（v0.14.1.0） */
+.dlg{border:0;padding:0;border-radius:28px;background:var(--surface-1);color:var(--text-primary);box-shadow:0 8px 28px rgba(0,0,0,.28);width:min(440px,calc(100vw - 32px))}
+.dlg::backdrop{background:rgba(0,0,0,.42)}
+.dlg[open]{animation:dlgIn .16s ease-out}
+@keyframes dlgIn{from{opacity:0;transform:scale(.96)}}
+.dlg form{padding:24px 24px 18px}
+.dlg h3{margin:0 0 14px;font-size:20px;font-weight:500;line-height:1.4}
+.dlg-body p{margin:0 0 10px;font-size:14px;line-height:1.65;color:var(--text-secondary)}
+.dlg-body p.warn{color:var(--critical);font-weight:500}
+.dlg-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+.touch .dlg h3{font-size:22px}
+.touch .dlg-body p{font-size:16px}
 .btn:disabled{opacity:.38;cursor:default;background:transparent}
 .icon-btn{width:40px;height:40px;border-radius:20px;border:0;background:transparent;color:var(--text-secondary);display:inline-grid;place-items:center;cursor:pointer;font:inherit}
 .icon-btn:hover{background:var(--state);color:var(--text-primary)}
@@ -638,11 +652,18 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
 </main>
 </div>
 <div class="tip" id="tip"></div>
+<dialog class="dlg" id="confirmDlg" aria-labelledby="confirmTitle">
+  <form method="dialog">
+    <h3 id="confirmTitle"></h3>
+    <div class="dlg-body" id="confirmBody"></div>
+    <div class="dlg-actions"><button class="btn text" value="cancel" id="confirmCancel">キャンセル</button><button class="btn danger-fill" value="ok" id="confirmOk">削除</button></div>
+  </form>
+</dialog>
 </div>
 
 <script>
 (() => {
-  const APP_VERSION = '0.14.0.2';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
+  const APP_VERSION = '0.14.1.0';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
   document.getElementById('appVer').textContent = 'v' + APP_VERSION;
   const UNITS = {
     hour:  { label: '時', long: '時間', per: '1時間' },
@@ -848,9 +869,16 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     else p[f] = (f === 'refill' || f === 'mpm') ? Math.max(0, parseFloat(e.target.value) || 0) : e.target.value;
     save(); render();
   });
-  tbody.addEventListener('click', e => {
+  tbody.addEventListener('click', async e => {
     const b = e.target.closest('[data-del]'); if (!b) return;
-    state.products.splice(+b.dataset.del, 1); save(); render();
+    const p = state.products[+b.dataset.del]; if (!p) return;
+    const n = state.schedule.filter(j => j.code === p.code).length;
+    const ok = await askConfirm({ title: '製品を削除しますか？',
+      lines: [`「${[p.code, p.name].filter(Boolean).join('　') || '（名前なし）'}」を製品マスターから削除します。元に戻すことはできません。`],
+      warn: n ? [`作業一覧でこの品番を使っている作業が ${n} 件あります。削除すると、それらの作業は「品番を選択」の状態になり、ガントと材料の計算から外れます。`] : [] });
+    if (!ok) return;
+    const k = state.products.indexOf(p); if (k < 0) return;
+    state.products.splice(k, 1); save(); render();
   });
   document.getElementById('addRow').addEventListener('click', () => {
     const n = state.products.length + 1;
@@ -1094,9 +1122,16 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     else m[f] = v;
     save(); render();
   });
-  matBody.addEventListener('click', e => {
+  matBody.addEventListener('click', async e => {
     const b = e.target.closest('[data-del]'); if (!b || b.disabled) return;
-    state.materials.splice(+b.dataset.del, 1); save(); render();
+    const m = state.materials[+b.dataset.del]; if (!m) return;
+    const n = (state.stock || []).filter(k => k.matCode === m.code).length;
+    const ok = await askConfirm({ title: '材料を削除しますか？',
+      lines: [`「${[m.code, m.name].filter(Boolean).join('　') || '（名前なし）'}」を材料マスターから削除します。元に戻すことはできません。`],
+      warn: n ? [`在庫（端数）にこの材料の行が ${n} 件あります。削除すると、在庫のページに「材料マスターにありません」と警告が出て、計算には使われません。`] : [] });
+    if (!ok) return;
+    const k = state.materials.indexOf(m); if (k < 0) return;
+    state.materials.splice(k, 1); save(); render();
   });
   document.getElementById('addMat').addEventListener('click', () => {
     let n = state.materials.length + 1, code;
@@ -1136,6 +1171,21 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     e.target.value = '';
   });
 
+  // 確認ダイアログ（v0.14.1.0）：OK なら true。キャンセル・Esc・外側をクリックしたら false。最初のフォーカスはキャンセル（Enterで誤って消さない）
+  function askConfirm({ title, lines = [], warn = [], ok = '削除' }){
+    const d = document.getElementById('confirmDlg');
+    if (!d || typeof d.showModal !== 'function') return Promise.resolve(window.confirm([title, ...lines, ...warn].join('\n')));
+    document.getElementById('confirmTitle').textContent = title;
+    const body = document.getElementById('confirmBody'); body.innerHTML = '';
+    [...lines.map(t => [t, '']), ...warn.map(t => [t, 'warn'])].forEach(([t, c]) => { const el = document.createElement('p'); el.textContent = t; if (c) el.className = c; body.appendChild(el); });
+    document.getElementById('confirmOk').textContent = ok;
+    d.returnValue = '';
+    return new Promise(res => {
+      d.addEventListener('close', () => res(d.returnValue === 'ok'), { once: true });
+      d.showModal(); document.getElementById('confirmCancel').focus();
+    });
+  }
+  document.getElementById('confirmDlg').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close('cancel'); });   // 外側（背景）をクリック
   function alertless(msg){ console.warn(msg); document.getElementById('prodCount').textContent = '⚠ ' + msg; }
 
   // テーマ
