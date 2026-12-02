@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="0.14.0.1">
+<meta name="version" content="0.14.0.2">
 <title>生産スケジュール</title>
 <style>
 /* ---- Material Design 3 風トークン ---- */
@@ -169,7 +169,8 @@ svg.i{width:18px;height:18px;fill:currentColor;flex:none}
 .touch .wrap.wide #sched th{font-size:12px}
 .touch .wrap.wide #sched .mat-cell{min-width:84px}
 .touch .wrap.wide #sched input[type=datetime-local]{max-width:176px}
-.lotghost{position:fixed;z-index:60;pointer-events:none;opacity:.9;box-shadow:var(--e2);transform:scale(1.04)}
+.lotghost{position:fixed;z-index:60;pointer-events:none;box-sizing:border-box}   /* 持ち上げた見た目は .jghost と同じ（v0.14.0.2） */
+.lotghost.jghost{box-shadow:0 10px 24px rgba(0,0,0,.28),0 3px 8px rgba(0,0,0,.18)}   /* .lotcard の影より優先 */
 .appbar .devbtn{height:32px;padding:0 12px;font-size:12px}
 .touch .appbar .devbtn{height:44px}
 .selinfo{margin:0 0 12px}
@@ -392,7 +393,8 @@ tbody tr.lempty:hover td{background:transparent}
 .lotcard:hover{box-shadow:var(--e2);filter:brightness(1.06)}
 .lotcard:focus-visible{outline:2px solid var(--text-primary);outline-offset:2px}
 .lotcard.sel{border-color:var(--text-primary);box-shadow:0 0 0 3px var(--primary-container)}
-.lotcard.dragging{opacity:.35}
+.lotcard.dragging{opacity:.3}
+.lotcard.g-press{border-color:var(--text-primary)}
 .lotcard .lc-exp{font-weight:600;opacity:1}
 .lotcard .lc-err{display:inline-block;margin-top:3px;align-self:flex-start;background:var(--critical);color:#fff;border-radius:6px;padding:1px 6px;font-weight:600;opacity:1}
 .lotcard.err{border-color:var(--critical);box-shadow:0 0 0 3px var(--crit-bg),var(--e1)}
@@ -640,7 +642,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
 
 <script>
 (() => {
-  const APP_VERSION = '0.14.0.1';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
+  const APP_VERSION = '0.14.0.2';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
   document.getElementById('appVer').textContent = 'v' + APP_VERSION;
   const UNITS = {
     hour:  { label: '時', long: '時間', per: '1時間' },
@@ -1497,7 +1499,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     const anyOn = state.lines.some(l => hl[l.id]);
     const showPlace = view === 'all' && groups.length > 1;
     const card = ({ p, L }) => { const e = lotErr(L, p), ex = lotExpiry(L, p), placed = !!lotDay(L);
-      return `<div class="lotcard${L.waste > 0 ? ' waste' : ''}${e ? ' err' : ''}${L.tbd ? ' tbd' : ''}${boardSel === L.key ? ' sel' : ''}" draggable="${isTouch() ? 'false' : 'true'}" data-lot="${esc(L.key)}" tabindex="0" style="background:${matColor(p.m)};color:${inkFor(matColor(p.m))}"
+      return `<div class="lotcard${L.waste > 0 ? ' waste' : ''}${e ? ' err' : ''}${L.tbd ? ' tbd' : ''}${boardSel === L.key ? ' sel' : ''}" data-lot="${esc(L.key)}" tabindex="0" style="background:${matColor(p.m)};color:${inkFor(matColor(p.m))}"
         title="${esc(`${p.g.name}　${p.m.code} ${p.m.name} ${lotLabel(L)}\n` + (L.tbd ? `生産開始が未定の作業の分（${L.jobs.map(x => lineName(x.j.lineId) + ' ' + x.p.code).join('、')}）` :
           `作成する時間帯：${L.makeEarliest ? fmtSpan(L.makeEarliest, L.makeLatest) : fmtDT(L.makeLatest) + ' までに'}\n使用：${fmtSpan(L.firstD, L.lastD)}（${L.jobs.map(x => lineName(x.j.lineId) + ' ' + x.p.code).join('、')}）`) +
           `\n使用量：${fmtQty(L.used, p.m)}` + (placed ? `\n使用期限：${ex ? mdw(ex) : 'なし'}（作成日＋静置＋使用期限）` : '') + (e ? `\n⚠ ${e.msg}` : ''))}">
@@ -1565,26 +1567,46 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
   const dropIndex = (zone, y, key) => [...zone.querySelectorAll('.lotcard')].filter(c => c.dataset.lot !== key)
     .findIndex(c => { const r = c.getBoundingClientRect(); return y < r.top + r.height / 2; });
   const boardCard = document.getElementById('matBoardCard');
-  let dragKey = null;
-  boardCard.addEventListener('dragstart', e => {
+  // カードを持ち上げる（ガントと同じ見た目。v0.14.0.2）：元のカードは薄く残し、写し（影付き・少し傾き）が指・カーソルに付いて動く
+  const bLift = (c, x, y) => {
+    const r = c.getBoundingClientRect(), g = c.cloneNode(true);
+    g.classList.remove('dragging', 'g-press', 'sel'); g.classList.add('lotghost', 'jghost');
+    g.style.width = r.width + 'px'; g.style.left = r.left + 'px'; g.style.top = r.top + 'px';
+    g.style.setProperty('--gx', (x - r.left) + 'px'); g.style.setProperty('--gy', (y - r.top) + 'px');
+    document.body.appendChild(g); c.classList.remove('g-press'); c.classList.add('dragging'); document.body.classList.add('g-grabbing');
+    return { ghost: g, dx: x - r.left, dy: y - r.top };
+  };
+  const bZone = (x, y) => { const el = document.elementFromPoint(x, y); return el && boardCard.contains(el) ? el.closest('.dropzone') : null; };
+  const bOver = z => { boardCard.querySelectorAll('.over').forEach(el => el !== z && el.classList.remove('over')); if (z) z.classList.add('over'); };
+  // マウス：押すと枠と「握った手」のカーソル、4px動かすと持ち上げてドラッグ。離した枠に置く（Escで取り消し）
+  let mDrag = null, bClickBlock = 0;
+  const mEnd = () => { const d = mDrag; if (!d) return null; mDrag = null; if (d.ghost) d.ghost.remove();
+    d.c.classList.remove('g-press'); document.body.classList.remove('g-grabbing');
+    boardCard.querySelectorAll('.dragging,.over').forEach(el => el.classList.remove('dragging', 'over')); return d; };
+  boardCard.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || e.button !== 0 || mDrag) return;
     const c = e.target.closest('.lotcard'); if (!c) return;
-    dragKey = c.dataset.lot; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragKey);
-    requestAnimationFrame(() => c.classList.add('dragging'));
+    e.preventDefault();                                        // 文字の選択を始めない
+    c.classList.add('g-press'); document.body.classList.add('g-grabbing');
+    mDrag = { c, key: c.dataset.lot, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, on: false };
   });
-  boardCard.addEventListener('dragend', () => { dragKey = null; boardCard.querySelectorAll('.dragging,.over').forEach(el => el.classList.remove('dragging', 'over')); });
-  boardCard.addEventListener('dragover', e => {
-    const z = e.target.closest('.dropzone'); if (!z || !dragKey) return;
-    e.preventDefault(); e.dataTransfer.dropEffect = 'move';
-    boardCard.querySelectorAll('.over').forEach(el => el !== z && el.classList.remove('over')); z.classList.add('over');
+  document.addEventListener('pointermove', e => {
+    const d = mDrag; if (!d) return;
+    d.x = e.clientX; d.y = e.clientY;
+    if (!d.on) { if (Math.hypot(d.x - d.x0, d.y - d.y0) <= 4) return; Object.assign(d, bLift(d.c, d.x0, d.y0), { on: true }); }
+    d.ghost.style.left = (d.x - d.dx) + 'px'; d.ghost.style.top = (d.y - d.dy) + 'px';
+    bOver(bZone(d.x, d.y));
+    if (d.y < 50) window.scrollBy(0, -14); else if (d.y > window.innerHeight - 50) window.scrollBy(0, 14);   // 画面の上下の端ではスクロール
   });
-  boardCard.addEventListener('dragleave', e => { const z = e.target.closest('.dropzone'); if (z && !z.contains(e.relatedTarget)) z.classList.remove('over'); });
-  boardCard.addEventListener('drop', e => {
-    const z = e.target.closest('.dropzone'); if (!z) return;
-    e.preventDefault();
-    const key = dragKey || e.dataTransfer.getData('text/plain'); if (!key) return;
-    const i = dropIndex(z, e.clientY, key);
-    moveLot(key, z.dataset.day, z.dataset.half, i < 0 ? undefined : i);
+  document.addEventListener('pointerup', () => {
+    const d = mEnd(); if (!d || !d.on) return;
+    bClickBlock = Date.now();                                  // ドラッグの後のクリック（選ぶ）を起こさない
+    const z = bZone(d.x, d.y);
+    if (z) { const i = dropIndex(z, d.y, d.key); moveLot(d.key, z.dataset.day, z.dataset.half, i < 0 ? undefined : i); }
   });
+  document.addEventListener('pointercancel', e => { if (e.pointerType === 'mouse') mEnd(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && mDrag) { const d = mEnd(); if (d && d.on) bClickBlock = Date.now(); } });
+  boardCard.addEventListener('click', e => { if (Date.now() - bClickBlock < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
   boardCard.addEventListener('click', e => {
     const nav = e.target.closest('[data-bnav]');
     if (nav) {
@@ -1607,18 +1629,15 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
   });
   // タブレット：カードを長押し（0.3秒）して指でドラッグ。長押しの前に指が動いたら、ふつうのスクロールにする
   let tDrag = null;
-  const tEnd = () => { if (!tDrag) return; clearTimeout(tDrag.timer); if (tDrag.ghost) tDrag.ghost.remove();
+  const tEnd = () => { if (!tDrag) return; clearTimeout(tDrag.timer); if (tDrag.ghost) tDrag.ghost.remove(); document.body.classList.remove('g-grabbing');
     boardCard.querySelectorAll('.dragging,.over').forEach(el => el.classList.remove('dragging', 'over')); tDrag = null; };
-  const tZone = (x, y) => { const el = document.elementFromPoint(x, y); return el && boardCard.contains(el) ? el.closest('.dropzone') : null; };
+  const tZone = bZone;
   boardCard.addEventListener('touchstart', e => {
     const c = e.target.closest('.lotcard'); if (!c || e.touches.length > 1 || !isTouch()) return;
     const t = e.touches[0];
     tDrag = { c, key: c.dataset.lot, x: t.clientX, y: t.clientY, on: false, timer: setTimeout(() => {
       if (!tDrag) return;
-      const r = c.getBoundingClientRect(), g = c.cloneNode(true);
-      g.classList.add('lotghost'); g.style.width = r.width + 'px'; g.style.left = r.left + 'px'; g.style.top = r.top + 'px';
-      document.body.appendChild(g); c.classList.add('dragging');
-      Object.assign(tDrag, { on: true, ghost: g, dx: tDrag.x - r.left, dy: tDrag.y - r.top });
+      Object.assign(tDrag, bLift(c, tDrag.x, tDrag.y), { on: true });
       if (navigator.vibrate) try { navigator.vibrate(15); } catch(_) {}
     }, 300) };
   }, { passive: true });
