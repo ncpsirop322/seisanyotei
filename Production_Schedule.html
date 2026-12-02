@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="0.14.1.3">
+<meta name="version" content="0.14.1.4">
 <title>生産スケジュール</title>
 <style>
 /* ---- Material Design 3 風トークン ---- */
@@ -305,7 +305,9 @@ body.g-grabbing,body.g-grabbing *{cursor:grabbing!important}
 .jtray .tray-empty{color:var(--text-muted);font-size:12px;align-self:center}
 .jcard{display:flex;flex-direction:column;gap:1px;min-width:120px;padding:8px 12px;border-radius:10px;box-shadow:var(--e1);cursor:grab;line-height:1.35;border:2px solid transparent}
 .jcard b{font-size:14px;font-weight:600}
-.jcard span{font-size:12px;opacity:.9}
+.jcard .jc-m{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.25}
+.jcard .jc-m small{font-size:12px;font-weight:600;margin-left:2px}
+.jcard .jc-line{font-size:10px;opacity:.6;line-height:1.2}
 .jcard.g-dragging{opacity:.3}
 .jcard.g-press{border-color:var(--text-primary)}
 #stockTbl select{max-width:150px}
@@ -690,7 +692,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
 
 <script>
 (() => {
-  const APP_VERSION = '0.14.1.3';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
+  const APP_VERSION = '0.14.1.4';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
   document.getElementById('appVer').textContent = 'v' + APP_VERSION;
   const UNITS = {
     hour:  { label: '時', long: '時間', per: '1時間' },
@@ -2017,7 +2019,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     const list = jobs.filter(x => x.tbd && x.ready), ng = jobs.filter(x => x.tbd && !x.ready).length;
     document.getElementById('jobTrayCount').textContent = `${list.length} 件`;
     document.getElementById('jobTray').innerHTML = (list.length ? list.map(x => { const c = colorOf(x.p);
-      return `<div class="jcard" data-jid="${esc(x.j.id)}" style="background:${c};color:${inkFor(c)}" title="${esc(`${lineName(x.j.lineId)}　${pName(x.p)}（${x.p.code}）\n流動 ${fmt(x.rate.meters)} m ／ 所要 ${fmt(x.min)} 分`)}"><b>${esc(pName(x.p))}</b><span>${esc(lineName(x.j.lineId))}・${fmtDur(x.min)}</span></div>`; }).join('')
+      return `<div class="jcard" data-jid="${esc(x.j.id)}" style="background:${c};color:${inkFor(c)}" title="${esc(`${pName(x.p)}（${x.p.code}）\n流動 ${fmt(x.rate.meters)} m ／ ${lineName(x.j.lineId)}`)}"><b>${esc(pName(x.p))}</b><span class="jc-m">${fmt(x.rate.meters)}<small>m</small></span><span class="jc-line">${esc(lineName(x.j.lineId))}</span></div>`; }).join('')   // カード：品番・流動メーター数（大きく）・ライン（小さく）。時間は出さない（v0.14.1.4）
       : '<span class="tray-empty">開始が未定の作業はありません（ガントのバーをここに置くと未定に戻せます）</span>') +
       (ng ? `<span class="tray-empty">ほかに品番・流動mが未入力の作業が ${ng} 件（作業一覧で入力すると、ここに出ます）</span>` : '');
   }
