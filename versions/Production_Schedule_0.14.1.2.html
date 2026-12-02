@@ -1,0 +1,2256 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="version" content="0.14.1.2">
+<title>生産スケジュール</title>
+<style>
+/* ---- Material Design 3 風トークン ---- */
+.viz-root{
+  color-scheme: light;
+  --bg:#f4f6fa; --surface-1:#ffffff; --surface-2:#f1f4f9; --surface-3:#e8edf5;
+  --border:#d5dae3; --outline:#747a86; --grid:#e6e9ef;
+  --text-primary:#1b1c1f; --text-secondary:#5c6370; --text-muted:#8a909c;
+  --primary:#1b64be; --on-primary:#ffffff; --primary-container:#d6e5fb; --on-primary-container:#0b2f5c;
+  --series-1:#257de0; --series-1-hover:#1b64be; --accent-bg:#e8f1fc;
+  --critical:#c62828; --crit-bg:#fdecea; --on-crit-bg:#5f1412; --good:#1e7d32; --good-bg:#e7f4e9;
+  --tip-bg:#2f3033; --tip-fg:#f2f2f2; --tip-warn:#ff8a80;
+  --e1:0 1px 2px rgba(16,24,40,.12),0 1px 3px 1px rgba(16,24,40,.06);
+  --e2:0 1px 2px rgba(16,24,40,.14),0 2px 6px 2px rgba(16,24,40,.08);
+  --state:rgba(27,100,190,.08);
+}
+@media (prefers-color-scheme: dark){
+  :root:where(:not([data-theme="light"])) .viz-root{
+    color-scheme: dark;
+    --bg:#111318; --surface-1:#1b1e24; --surface-2:#22262d; --surface-3:#2a2f37;
+    --border:#373c45; --outline:#8b919c; --grid:#2a2e35;
+    --text-primary:#e4e6eb; --text-secondary:#a9afba; --text-muted:#7c828d;
+    --primary:#a8c8fb; --on-primary:#062e6f; --primary-container:#1f3f6b; --on-primary-container:#d6e5fb;
+    --series-1:#338ced; --series-1-hover:#6aabf1; --accent-bg:#16263a;
+    --critical:#f28b82; --crit-bg:#3b1a19; --on-crit-bg:#fadbd8; --good:#81c995; --good-bg:#183222;
+    --tip-bg:#e4e6eb; --tip-fg:#1b1c1f; --tip-warn:#c62828;
+    --e1:0 1px 2px rgba(0,0,0,.5),0 1px 3px 1px rgba(0,0,0,.3);
+    --e2:0 1px 2px rgba(0,0,0,.5),0 2px 6px 2px rgba(0,0,0,.3);
+    --state:rgba(168,200,251,.10);
+  }
+}
+:root[data-theme="dark"] .viz-root{
+  color-scheme: dark;
+  --bg:#111318; --surface-1:#1b1e24; --surface-2:#22262d; --surface-3:#2a2f37;
+  --border:#373c45; --outline:#8b919c; --grid:#2a2e35;
+  --text-primary:#e4e6eb; --text-secondary:#a9afba; --text-muted:#7c828d;
+  --primary:#a8c8fb; --on-primary:#062e6f; --primary-container:#1f3f6b; --on-primary-container:#d6e5fb;
+  --series-1:#338ced; --series-1-hover:#6aabf1; --accent-bg:#16263a;
+  --critical:#f28b82; --crit-bg:#3b1a19; --on-crit-bg:#fadbd8; --good:#81c995; --good-bg:#183222;
+  --tip-bg:#e4e6eb; --tip-fg:#1b1c1f; --tip-warn:#c62828;
+  --e1:0 1px 2px rgba(0,0,0,.5),0 1px 3px 1px rgba(0,0,0,.3);
+  --e2:0 1px 2px rgba(0,0,0,.5),0 2px 6px 2px rgba(0,0,0,.3);
+  --state:rgba(168,200,251,.10);
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:"Roboto","Noto Sans JP","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;font-size:14px;letter-spacing:.01em}
+.viz-root{background:var(--bg);color:var(--text-primary);min-height:100vh}
+svg.i{width:18px;height:18px;fill:currentColor;flex:none}
+
+/* トップアプリバー */
+.appbar{position:sticky;top:0;z-index:10;background:var(--surface-1);box-shadow:var(--e1);}
+.appbar-in{max-width:1440px;margin:0 auto;padding:10px 24px;display:flex;align-items:center;gap:16px;min-height:64px}
+.appbar .logo{width:40px;height:40px;border-radius:12px;background:var(--primary-container);color:var(--on-primary-container);display:grid;place-items:center}
+.appbar .logo svg{width:22px;height:22px}
+.appbar h1{font-size:20px;font-weight:500;margin:0;line-height:1.3}
+.appbar .sub{font-size:12px;color:var(--text-secondary);margin:2px 0 0}
+.appbar .spacer{flex:1}
+.appbar .ver{font-size:11px;font-weight:500;color:var(--text-secondary);background:var(--surface-2);border-radius:8px;padding:2px 8px;font-variant-numeric:tabular-nums}
+
+.layout{display:flex;align-items:flex-start}
+.wrap{flex:1;min-width:0;max-width:1440px;margin:0 auto;padding:24px}
+.page{display:none;flex-direction:column;gap:24px}
+.page.active{display:flex}
+
+/* ナビゲーションレール（左） */
+.rail{position:sticky;top:64px;flex:none;width:96px;height:calc(100vh - 64px);display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px 0;background:var(--surface-1);box-shadow:var(--e1)}
+.rail a{display:flex;flex-direction:column;align-items:center;gap:4px;width:88px;text-decoration:none;color:var(--text-secondary);font-size:12px;font-weight:500;text-align:center;line-height:1.3}
+.rail a .ind{width:56px;height:32px;border-radius:16px;display:grid;place-items:center;transition:background .15s}
+.rail a:hover .ind{background:var(--state)}
+.rail a:focus-visible{outline:none}.rail a:focus-visible .ind{outline:2px solid var(--primary);outline-offset:2px}
+.rail a[aria-current="page"]{color:var(--text-primary);font-weight:600}
+.rail a[aria-current="page"] .ind{background:var(--primary-container);color:var(--on-primary-container)}
+.rail a .ind svg{width:24px;height:24px}
+
+/* ホーム（ポータル） */
+.hero{padding:4px 4px 0}
+.hero h2{font-size:24px;font-weight:500;margin:0 0 4px}
+.hero p{margin:0;color:var(--text-secondary)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px}
+.tile{display:flex;flex-direction:row;align-items:center;gap:14px;background:var(--surface-1);border-radius:16px;padding:20px 24px;box-shadow:var(--e1);color:inherit;text-decoration:none;border:1px solid transparent;transition:box-shadow .15s,border-color .15s}
+.tile:hover{box-shadow:var(--e2);border-color:var(--border)}
+.tile:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.tile-head{display:flex;align-items:center;gap:12px}
+.tile .ic,.tile-head .ic{width:44px;height:44px;border-radius:12px;background:var(--primary-container);color:var(--on-primary-container);display:grid;place-items:center;flex:none}
+.tile .ic svg,.tile-head .ic svg{width:24px;height:24px}
+.tile h3,.tile-head h3{margin:0;font-size:17px;font-weight:500;flex:1}
+.tile .go{color:var(--primary);display:grid;place-items:center}
+.tile-head p{margin:2px 0 0;font-size:12px;color:var(--text-secondary)}
+.stats{display:flex;gap:10px;flex-wrap:wrap}
+.stat{flex:1;min-width:64px;background:var(--surface-2);border-radius:12px;padding:8px 12px}
+.stat .v{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.3}
+.stat .k{font-size:11px;color:var(--text-secondary)}
+.stat.ng{background:var(--crit-bg)}.stat.ng .v{color:var(--critical)}
+.stat.ok .v{color:var(--good)}
+.tile-note{font-size:12px;color:var(--text-secondary);line-height:1.6;min-height:1.6em}
+.tile-note b{color:var(--text-primary);font-weight:600}
+.tile-note .warn{color:var(--critical);font-weight:600}
+.tile-foot{margin-top:auto;display:flex;justify-content:flex-end;color:var(--primary);font-weight:500;font-size:14px;gap:4px;align-items:center}
+
+/* ライン別 生産スケジュール：画面いっぱい・大きめの表示（v0.8.0.3） */
+.wrap.wide{max-width:none}
+.wrap.wide #schedCard{padding:24px;font-size:15px}
+.wrap.wide #schedCard .card-head h2{font-size:22px}
+.wrap.wide #schedCard .card-head .count{font-size:13px}
+.wrap.wide #schedCard .lines-edit .lbl{font-size:13px}
+.wrap.wide #schedCard .chip{height:42px}
+.wrap.wide #schedCard .chip input{font-size:15px;width:110px}
+.wrap.wide #schedCard .seg{height:44px}
+.wrap.wide #schedCard .seg button{font-size:15px;padding:0 20px}
+.wrap.wide #schedCard .alertbox,.wrap.wide #schedCard .okbox,.wrap.wide #schedCard .infobox{font-size:15px;padding:12px 18px}
+.wrap.wide #schedCard .legend{font-size:13px}
+.wrap.wide #schedCard .grange{font-size:16px}
+.wrap.wide #sched{font-size:15px}
+.wrap.wide #sched th{font-size:13px;height:52px}
+.wrap.wide #sched tbody tr:not(.lgroup):not(.lempty){height:66px}
+.wrap.wide #sched input,.wrap.wide #sched select{height:42px;font-size:15px}
+.wrap.wide #sched input[type=number]{width:70px}
+.wrap.wide #sched input[type=datetime-local]{max-width:184px}
+.wrap.wide #sched td.result b,.wrap.wide #sched .mval b{font-size:17px}
+.wrap.wide #sched .sub2{font-size:12px}
+.wrap.wide #sched td.when{font-size:15px;min-width:130px}
+.wrap.wide #sched .mat-cell{font-size:13px;min-width:100px;max-width:190px}
+.wrap.wide #sched .badge{height:32px;font-size:13px;padding:0 12px}
+.wrap.wide #sched .lg-name{font-size:16px}
+.wrap.wide #sched .lg .count{font-size:13px}
+.wrap.wide #sched tr.lgroup td{padding:8px 10px 8px 14px}
+.wrap.wide #sched .btn.sm{height:36px;font-size:14px}
+.wrap.wide #sched .tbd-btn{height:38px;min-width:150px;max-width:184px;font-size:14px}
+.wrap.wide #schedCard .row-actions .btn{height:44px;font-size:15px}
+.wrap.wide #schedCard .hint{font-size:13px}
+
+/* タブレット（指で操作する端末。html.touch）：押しやすい大きさ（44px 以上）・入力欄は 16px（iPad で拡大されないように）（v0.10.0.0） */
+.touch .btn{height:44px}
+.touch .btn.sm,.touch .wrap.wide #sched .btn.sm{height:44px;font-size:14px}
+.touch .icon-btn{width:44px;height:44px;border-radius:22px}
+.touch .seg{height:44px}
+.touch .seg button{padding:0 18px}
+.touch input,.touch select,.touch .wrap.wide #sched input,.touch .wrap.wide #sched select{height:44px;font-size:16px}
+.touch .chip,.touch .wrap.wide #schedCard .chip{height:48px}
+.touch .chip input{height:42px;font-size:16px}
+.touch .chip button{width:40px;height:40px;border-radius:20px}
+.touch .chip.ltog,.touch .chip.add{padding:0 16px}
+.touch .swatch{width:40px;height:40px}
+.touch .wrap.wide #sched .tbd-btn{height:44px}
+.touch .wrap.wide #sched tbody tr:not(.lgroup):not(.lempty){height:72px}
+.touch table:not(#sched) tbody td{padding-top:8px;padding-bottom:8px}
+.touch .lotcard{padding:10px 12px;-webkit-touch-callout:none;-webkit-user-select:none}
+.touch .lc-head b{font-size:15px}
+.touch .lc-v{font-size:14px}
+.touch .lc-k{font-size:12px}
+.touch .lc-row{gap:4px}
+.touch .dropzone .lotcard{padding-left:9px;padding-right:9px}   /* タブレット：ボードの枠の中（幅が狭い）でも1行に収める */
+.touch .tray .lotcard{width:170px}
+.touch .lotcard:hover{box-shadow:var(--e1);filter:none}
+.touch .wrap{padding:16px 12px}
+.touch .wrap.wide #schedCard{padding:16px 14px}
+.touch #sched th,.touch #sched td{padding:6px 4px}
+.touch #sched th:first-child,.touch #sched td:first-child{padding-left:8px}
+.touch #sched select{max-width:94px}
+.touch #sched select[data-jf=code]{max-width:136px}   /* 長い品番名は欄の幅で切れる（選ぶときの一覧では全部見える） */
+.touch .rail{width:80px}
+.touch .rail a{width:76px;font-size:11px}
+.touch .wrap.wide #sched td.when{min-width:108px}
+.touch .wrap.wide #sched input[type=number]{width:64px}
+.touch .wrap.wide #sched th{font-size:12px}
+.touch .wrap.wide #sched .mat-cell{min-width:84px}
+.touch .wrap.wide #sched input[type=datetime-local]{max-width:176px}
+.lotghost{position:fixed;z-index:60;pointer-events:none;box-sizing:border-box}   /* 持ち上げた見た目は .jghost と同じ（v0.14.0.2） */
+.lotghost.jghost{box-shadow:0 10px 24px rgba(0,0,0,.28),0 3px 8px rgba(0,0,0,.18)}   /* .lotcard の影より優先 */
+.appbar .devbtn{height:32px;padding:0 12px;font-size:12px}
+.touch .appbar .devbtn{height:44px}
+.selinfo{margin:0 0 12px}
+.selinfo .infobox{white-space:normal}
+
+/* 狭い画面：レールを下部のナビゲーションバーにする */
+@media (max-width: 720px){
+  .layout{display:block}
+  .rail{position:fixed;top:auto;bottom:0;left:0;right:0;width:auto;height:72px;flex-direction:row;justify-content:space-around;padding:8px 0;z-index:20}
+  .rail a{width:auto;flex:1}
+  .wrap{padding:16px 16px 96px}
+  .appbar .sub{display:none}
+}
+.card{background:var(--surface-1);border-radius:16px;padding:20px 24px;box-shadow:var(--e1)}
+.card-head{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.card-head h2{font-size:18px;font-weight:500;margin:0}
+.card-head .count{font-size:12px;color:var(--text-secondary);background:var(--surface-2);border-radius:8px;padding:2px 8px}
+.divider{height:1px;background:var(--border);margin:20px -24px}
+
+/* ボタン */
+.btn{font:inherit;font-size:14px;font-weight:500;display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 20px;border-radius:20px;
+  border:1px solid var(--outline);background:transparent;color:var(--primary);cursor:pointer;transition:background .15s,box-shadow .15s}
+.btn:hover{background:var(--state)}
+.btn:focus-visible,.icon-btn:focus-visible,.seg button:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+.btn.primary:hover{box-shadow:var(--e1);filter:brightness(1.06)}
+.btn.tonal{background:var(--primary-container);border-color:transparent;color:var(--on-primary-container)}
+.btn.text{border-color:transparent;padding:0 12px}
+.btn.danger{color:var(--critical)}
+.btn.danger-fill{background:var(--critical);border-color:var(--critical);color:#fff}
+.btn.danger-fill:hover{box-shadow:var(--e1);filter:brightness(1.08)}
+/* 確認ダイアログ（v0.14.1.0） */
+.dlg{border:0;padding:0;border-radius:28px;background:var(--surface-1);color:var(--text-primary);box-shadow:0 8px 28px rgba(0,0,0,.28);width:min(440px,calc(100vw - 32px))}
+.dlg::backdrop{background:rgba(0,0,0,.42)}
+.dlg[open]{animation:dlgIn .16s ease-out}
+@keyframes dlgIn{from{opacity:0;transform:scale(.96)}}
+.dlg form{padding:24px 24px 18px}
+.dlg h3{margin:0 0 14px;font-size:20px;font-weight:500;line-height:1.4}
+.dlg-body p{margin:0 0 10px;font-size:14px;line-height:1.65;color:var(--text-secondary)}
+.dlg-body p.warn{color:var(--critical);font-weight:500}
+.dlg-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+.touch .dlg h3{font-size:22px}
+.touch .dlg-body p{font-size:16px}
+.btn:disabled{opacity:.38;cursor:default;background:transparent}
+.icon-btn{width:40px;height:40px;border-radius:20px;border:0;background:transparent;color:var(--text-secondary);display:inline-grid;place-items:center;cursor:pointer;font:inherit}
+.icon-btn:hover{background:var(--state);color:var(--text-primary)}
+.icon-btn.danger:hover{color:var(--critical);background:var(--crit-bg)}
+.icon-btn:disabled{opacity:.38;cursor:default;background:transparent}
+.icon-btn.outlined{border:1px solid var(--outline)}
+
+/* セグメントボタン */
+.seg{display:inline-flex;border:1px solid var(--outline);border-radius:20px;overflow:hidden;height:40px}
+.seg button{border:0;background:transparent;color:var(--text-primary);padding:0 18px;font:inherit;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.seg button+button{border-left:1px solid var(--outline)}
+.seg button:hover{background:var(--state)}
+.seg button[aria-pressed="true"]{background:var(--primary-container);color:var(--on-primary-container)}
+.seg button[aria-pressed="true"]::before{content:"✓";font-size:13px}
+
+/* 入力（アウトライン） */
+input,select{font:inherit;color:var(--text-primary);background:transparent;border:1px solid var(--outline);border-radius:6px;padding:0 10px;height:36px;transition:border-color .15s}
+input:hover,select:hover{border-color:var(--text-primary)}
+input:focus,select:focus{outline:none;border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary)}
+input[type=number]{width:84px;text-align:right}
+input::placeholder{color:var(--text-muted)}
+select{padding-right:6px;cursor:pointer}
+td input[type=text]{width:100%;min-width:110px}
+td input[type=datetime-local]{width:auto}
+input.need{border-color:var(--critical);background:var(--crit-bg)}
+input.need::placeholder{color:var(--critical)}
+
+/* チップ（ライン） */
+.lines-edit{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.lines-edit .lbl{font-size:12px;color:var(--text-secondary);margin-right:4px}
+.chip{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--outline);border-radius:8px;height:36px;padding:0 2px 0 10px;background:var(--surface-1)}
+.chip svg.dot{width:10px;height:10px;fill:var(--series-1)}
+.chip input{width:96px;border:0;height:32px;padding:0 4px;box-shadow:none;background:transparent}
+.chip input:focus{box-shadow:none}
+.chip:focus-within{border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary)}
+.chip button{width:28px;height:28px;border:0;border-radius:14px;background:transparent;color:var(--text-secondary);cursor:pointer;display:grid;place-items:center}
+.chip button:hover{background:var(--crit-bg);color:var(--critical)}
+.chip button:disabled{opacity:.35;cursor:not-allowed;background:transparent;color:var(--text-secondary)}
+.chip button svg{width:16px;height:16px;fill:currentColor}
+.chip.add{border-style:dashed;color:var(--primary);padding:0 12px;cursor:pointer;font:inherit;font-weight:500;gap:6px}
+.chip.add:hover{background:var(--state)}
+
+.sched-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.gctl{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-left:auto}
+.gctl .seg{margin-right:8px}
+.dstart{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--text-secondary);margin-right:10px}
+.dstart select{color:var(--text-primary)}
+
+/* お知らせ（アラート） */
+.alertbox{display:flex;gap:12px;background:var(--crit-bg);color:var(--on-crit-bg);border-radius:12px;padding:12px 16px;margin-bottom:16px}
+.alertbox > svg{width:24px;height:24px;fill:var(--critical);flex:none;margin-top:1px}
+.alertbox h3{margin:2px 0 6px;font-size:14px;font-weight:600;color:var(--critical)}
+.alertbox ul{margin:0;padding-left:18px}
+.alertbox li{margin:3px 0;line-height:1.5}
+.okbox{display:flex;align-items:center;gap:10px;background:var(--good-bg);color:var(--text-primary);border-radius:12px;padding:10px 16px;margin-bottom:16px}
+.okbox svg{width:20px;height:20px;fill:var(--good)}
+.okbox b{color:var(--good)}
+
+/* 凡例・期間 */
+.legend{display:flex;gap:20px;flex-wrap:wrap;color:var(--text-secondary);font-size:12px;margin:0 0 8px;align-items:center}
+.legend i{display:inline-block;width:14px;height:10px;border-radius:3px;vertical-align:-1px;margin-right:6px}
+.grange{color:var(--text-primary);font-size:14px;font-weight:500;font-variant-numeric:tabular-nums;margin:0 0 4px;display:flex;align-items:center;gap:8px}
+.grange::before{content:"";width:4px;height:16px;border-radius:2px;background:var(--primary)}
+
+/* ガント（SVG） */
+.chart{position:relative}
+.gantt{background:var(--surface-1);border:1px solid var(--border);border-radius:12px;padding:8px 8px 4px}
+.gantt svg{display:block;width:100%}
+.tick{fill:var(--text-secondary);font-size:13px}
+.tick.wk{fill:var(--text-muted)}
+.gridline{stroke:var(--grid);stroke-width:1}
+.gmajor{stroke:var(--outline);stroke-width:1;opacity:.5}
+.g-lane{fill:var(--surface-2)}
+#gantt,.jtray{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.g-hit{cursor:grab}
+.g-hit.g-dragging{opacity:.3}
+.g-hit.g-press .g-bar{stroke:var(--text-primary);stroke-width:3;filter:brightness(1.08)}   /* 押した（つかんだ）とき（v0.14.0.1） */
+body.g-grabbing,body.g-grabbing *{cursor:grabbing!important}
+.g-prev{fill:none;stroke:var(--text-primary);stroke-width:2;stroke-dasharray:6 4;pointer-events:none}
+.g-prev-fill{opacity:.55;pointer-events:none}
+.jtray-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:4px 0 6px}
+.jtray-head .count{font-size:12px;color:var(--text-secondary);background:var(--surface-2);border-radius:8px;padding:2px 8px}
+.jtray-head .sub2{font-size:12px;color:var(--text-secondary)}
+.jtray{display:flex;flex-wrap:wrap;gap:8px;min-height:62px;padding:8px;margin-bottom:10px;border:2px dashed var(--border);border-radius:12px;align-content:flex-start;transition:background .12s,box-shadow .12s}
+.jtray.over{background:var(--accent-bg);box-shadow:inset 0 0 0 2px var(--primary)}
+.jtray .tray-empty{color:var(--text-muted);font-size:12px;align-self:center}
+.jcard{display:flex;flex-direction:column;gap:1px;min-width:120px;padding:8px 12px;border-radius:10px;box-shadow:var(--e1);cursor:grab;line-height:1.35;border:2px solid transparent}
+.jcard b{font-size:14px;font-weight:600}
+.jcard span{font-size:12px;opacity:.9}
+.jcard.g-dragging{opacity:.3}
+.jcard.g-press{border-color:var(--text-primary)}
+#stockTbl select{max-width:150px}
+#stockTbl td.when{min-width:120px}
+.touch #stockTbl select{max-width:120px}
+.touch #stockTbl input[type=number]{width:70px}
+.touch #stockTbl td.when{min-width:112px}
+.touch #stockTbl th,.touch #stockTbl td{padding-left:5px;padding-right:5px}
+.jghost{position:fixed;z-index:60;pointer-events:none;opacity:.94;box-shadow:0 10px 24px rgba(0,0,0,.28),0 3px 8px rgba(0,0,0,.18);transform:scale(1.05) rotate(-1.5deg);transform-origin:var(--gx,50%) var(--gy,50%);animation:gLift .14s ease-out}
+@keyframes gLift{from{transform:scale(1) rotate(0);box-shadow:var(--e1)}}   /* 持ち上げる動き（v0.14.0.1） */
+.gbar-ghost{opacity:.86;display:flex;align-items:center;gap:6px;padding:0 10px;border-radius:8px;border:2px solid var(--surface-1);font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;box-sizing:border-box}
+.gbar-ghost span{font-weight:400;opacity:.9;overflow:hidden;text-overflow:ellipsis}
+.g-bar{fill:var(--series-1)}
+.g-hit:hover .g-bar{filter:brightness(.88)}
+.g-ov{fill:url(#hatch);stroke:var(--critical);stroke-width:2}
+.g-txt{font-size:15px;font-weight:600;pointer-events:none}
+.g-lbl{fill:var(--text-primary);font-size:15px;font-weight:600}
+.g-rfm{fill:var(--text-primary)}
+.g-rfl{stroke:var(--surface-1);stroke-width:2;stroke-dasharray:3 2}
+.g-rf:hover .g-rfm{fill:var(--primary)}
+
+/* ツールチップ */
+.tip{position:absolute;pointer-events:none;background:var(--tip-bg);color:var(--tip-fg);border-radius:8px;padding:10px 12px;font-size:12px;line-height:1.6;box-shadow:var(--e2);white-space:nowrap;display:none;z-index:50}
+.tip b{display:block;margin-bottom:2px;font-weight:600}
+.tip .k{opacity:.7}
+/* ガントの詳細（v0.14.1.2）：見出し（色・品番・品名・ライン）＋ 見出し／値の2列 */
+.tip.g-tip{padding:12px 14px;border-radius:12px;font-size:13px;line-height:1.45;min-width:230px;box-shadow:0 6px 20px rgba(0,0,0,.28)}
+.t-head{display:flex;align-items:center;gap:8px;padding-bottom:9px;margin-bottom:9px;border-bottom:1px solid color-mix(in srgb,currentColor 18%,transparent)}
+.t-sw{flex:none;width:12px;height:12px;border-radius:4px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+.t-code{font-size:15px;font-weight:700}
+.t-name{opacity:.8}
+.t-line{margin-left:auto;padding-left:12px;font-size:11px;font-weight:600}
+.t-line span{display:inline-block;padding:1px 8px;border-radius:9px;background:color-mix(in srgb,currentColor 14%,transparent)}
+.t-grid{display:grid;grid-template-columns:auto 1fr;column-gap:14px;row-gap:6px;align-items:baseline}
+.t-k{font-size:12px;opacity:.62}
+.t-v{font-weight:600;font-variant-numeric:tabular-nums}
+.t-v small{font-size:12px;font-weight:400;opacity:.7;margin-left:6px}
+.t-v .t-sub{display:block;font-size:12px;font-weight:400;opacity:.7;margin-top:1px}
+.t-warn,.t-warn .t-k{color:var(--tip-warn);opacity:1}
+.touch .tip.g-tip{font-size:15px}
+.touch .t-code{font-size:17px}
+.touch .t-k,.touch .t-v small,.touch .t-v .t-sub{font-size:13px}
+
+/* テーブル */
+.tablewrap{overflow:auto;border:1px solid var(--border);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:6px 12px;border-bottom:1px solid var(--border);text-align:left;white-space:nowrap;vertical-align:middle}
+tbody tr:last-child td{border-bottom:0}
+th{color:var(--text-secondary);font-weight:500;font-size:12px;position:sticky;top:0;background:var(--surface-2);height:48px;z-index:1}
+tbody tr{height:56px;transition:background .1s}
+tbody tr:hover td{background:var(--state)}
+td.num,th.num{text-align:right}
+td.result{font-variant-numeric:tabular-nums}
+td.result b{font-size:15px;font-weight:600}
+td.result .hm,td .sub2{font-size:11px;color:var(--text-secondary);font-weight:400}
+td.when{font-weight:500}
+.empty{color:var(--text-muted);padding:32px;text-align:center}
+tr.conflict td{background:var(--crit-bg)}
+tr.conflict:hover td{background:var(--crit-bg)}
+tr.conflict td.when{color:var(--critical)}
+.rf-list{font-size:12px;color:var(--text-secondary);white-space:normal;min-width:220px;max-width:320px;line-height:1.5}
+.mval{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.mval .sub2{line-height:1}
+
+/* ステータス（アシストチップ） */
+.badge{display:inline-flex;align-items:center;gap:4px;border-radius:8px;height:28px;padding:0 10px;font-size:12px;font-weight:500}
+.badge.ng{background:var(--critical);color:#fff}
+.badge.ok{background:var(--good-bg);color:var(--good)}
+.badge.na{background:var(--surface-2);color:var(--text-muted)}
+.badge.tbd{background:var(--primary-container);color:var(--on-primary-container)}
+.tbd-btn{height:32px;padding:0 14px;min-width:150px;max-width:150px;justify-content:flex-start;font-size:13px}
+.startcell{display:flex;align-items:center;gap:2px}
+.icon-btn.sm{width:28px;height:28px}
+.icon-btn.sm svg{width:16px;height:16px}
+.btn.sm{height:32px;padding:0 12px;font-size:13px}
+tbody tr.lgroup{height:auto}
+tr.lgroup td{background:var(--surface-2);padding:6px 8px 6px 12px}
+tbody tr.lgroup:hover td{background:var(--surface-2)}
+.lg{display:flex;align-items:center;gap:8px}
+.lg svg.dot{width:10px;height:10px;fill:var(--primary)}
+.lg-name{font-weight:600;font-size:14px}
+.lg .count{font-size:12px;color:var(--text-secondary)}
+tbody tr.lempty{height:44px}
+tr.lempty td{color:var(--text-muted);font-size:12px;padding-left:32px}
+tbody tr.lempty:hover td{background:transparent}
+/* 週間ボード */
+.board{display:grid;grid-template-columns:repeat(6,minmax(130px,1fr));border:2px solid var(--text-primary);border-radius:10px;overflow:auto;background:var(--surface-1)}
+.board > *{min-width:0}
+.bcorner{background:var(--surface-2);border-bottom:2px solid var(--text-primary)}
+.bhalf{display:flex;align-items:center;justify-content:center;writing-mode:vertical-rl;letter-spacing:.2em;font-size:12px;font-weight:600;color:var(--text-secondary);background:var(--surface-2)}
+.bhalf.sep,.bday.sep{border-top:1px dashed var(--outline)}
+.bhalf.am.sep,.bday.am.sep{border-top:2px solid var(--text-primary)}
+.bhead,.bday{border-left:2px solid var(--text-primary)}
+.bhead.first,.bday.first{border-left:0}
+.bday.today{background:color-mix(in srgb,var(--primary-container) 25%,transparent)}
+.board-lines{margin:-4px 0 10px}
+.chip.ltog{cursor:pointer;font:inherit;font-weight:500;padding:0 12px;gap:6px;color:var(--text-secondary)}
+.chip.ltog svg{width:16px;height:16px}
+.chip.ltog .ltog-st{font-size:11px;opacity:.8;margin-left:2px}
+.chip.ltog[aria-pressed="true"]{background:var(--primary-container);color:var(--on-primary-container);border-color:transparent}
+.bhead{display:flex;align-items:baseline;gap:6px;padding:6px 10px;border-bottom:2px solid var(--text-primary);font-weight:600;background:var(--surface-2)}
+.bhead span{font-size:12px;font-weight:500;color:var(--text-secondary)}
+.bhead em{margin-left:auto;font-style:normal;font-size:11px;color:var(--on-primary-container);background:var(--primary-container);border-radius:8px;padding:0 7px}
+.bhead.today{background:var(--primary-container);color:var(--on-primary-container)}
+.dropzone{transition:background .12s,box-shadow .12s}
+.bday{min-height:300px;padding:8px;display:flex;flex-direction:column;gap:8px}
+.bday.am,.bday.pm{min-height:130px}
+.board.split .bday.day{min-height:150px}
+.dropzone.over{background:var(--accent-bg);box-shadow:inset 0 0 0 2px var(--primary)}
+.tray-head{display:flex;align-items:center;gap:8px;margin:16px 0 8px}
+.tray-head .count{font-size:12px;color:var(--text-secondary);background:var(--surface-2);border-radius:8px;padding:2px 8px}
+.tray{display:flex;flex-wrap:wrap;gap:8px;min-height:76px;padding:10px;border:2px dashed var(--border);border-radius:12px;align-content:flex-start}
+.tray .lotcard{width:150px}
+.tray-empty{color:var(--text-muted);font-size:12px;align-self:center}
+.lotcard{display:flex;flex-direction:column;gap:1px;padding:8px 10px;border-radius:10px;background:var(--primary);color:var(--on-primary);box-shadow:var(--e1);cursor:grab;user-select:none;line-height:1.35;border:2px solid transparent}
+/* カードの中身（v0.14.1.1）：1行目＝材料名＋ロット番号、2行目以降＝見出し（小さく）と値（太く） */
+.lotcard{gap:3px}
+.lc-head{display:flex;align-items:center;gap:6px;min-width:0;margin-bottom:1px}
+.lc-head b{font-size:14px;font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lc-no{flex:none;font-size:12px;font-weight:700;padding:0 7px;border-radius:9px;line-height:18px;background:rgba(255,255,255,.28);box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.lc-row{display:flex;align-items:baseline;gap:6px;white-space:nowrap}
+.lc-k{flex:none;font-size:11px;font-weight:600;opacity:.78;min-width:2.2em}
+.lc-v{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.lotcard:hover{box-shadow:var(--e2);filter:brightness(1.06)}
+.lotcard:focus-visible{outline:2px solid var(--text-primary);outline-offset:2px}
+.lotcard.sel{border-color:var(--text-primary);box-shadow:0 0 0 3px var(--primary-container)}
+.lotcard.dragging{opacity:.3}
+.lotcard.g-press{border-color:var(--text-primary)}
+.lotcard .lc-err{display:inline-block;margin-top:2px;font-size:11px;align-self:flex-start;background:var(--critical);color:#fff;border-radius:6px;padding:1px 6px;font-weight:600;opacity:1}
+.lotcard.err{border-color:var(--critical);box-shadow:0 0 0 3px var(--crit-bg),var(--e1)}
+.lotcard.tbd{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.18) 0 6px,transparent 6px 12px)}
+tr.tbdlot td{background:var(--surface-2)}
+.lotcard.waste{border-color:var(--critical);box-shadow:0 0 0 2px var(--crit-bg),var(--e1)}
+.infobox{display:flex;align-items:center;gap:10px;background:var(--accent-bg);color:var(--text-primary);border-radius:12px;padding:10px 16px;margin-bottom:16px}
+.infobox svg{width:20px;height:20px;fill:var(--primary);flex:none}
+.tag{display:inline-block;font-size:10px;font-weight:600;color:var(--on-primary-container);background:var(--primary-container);border-radius:4px;padding:1px 5px;margin-left:4px;vertical-align:1px}
+
+td .ro{font-variant-numeric:tabular-nums;color:var(--text-secondary)}
+.pdot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.pdot.mdot{border-radius:3px}
+.dragcol{width:36px;padding-left:4px!important;padding-right:0!important}
+.drag-h{width:32px;height:36px;border:0;border-radius:8px;background:transparent;color:var(--text-muted);cursor:grab;touch-action:none;display:inline-grid;place-items:center;padding:0}
+.drag-h:hover,.drag-h:focus-visible{background:var(--state);color:var(--text-primary)}
+.drag-h svg{width:20px;height:20px;fill:currentColor}
+.touch .drag-h{width:40px;height:44px}
+.touch #master th,.touch #master td,.touch #materials th,.touch #materials td{padding-left:5px;padding-right:5px}   /* タブレット：マスターの表を横スクロールなしに（v0.14.0.0） */
+.touch #master .dragcol,.touch #materials .dragcol{padding-left:2px!important}
+.sorting,.sorting *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
+tr.row-drag>td{background:var(--primary-container)!important;color:var(--on-primary-container)}
+tr.row-drag{box-shadow:var(--e2);position:relative;z-index:2}
+tr.row-drag .drag-h{color:var(--on-primary-container)}
+.swatch{display:inline-block;width:28px;height:28px;border-radius:8px;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15);position:relative;overflow:hidden}
+.swatch input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;border:0;padding:0}
+.plegend{display:inline-flex;gap:12px;flex-wrap:wrap}
+.row-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;align-items:center}
+.hint{color:var(--text-secondary);font-size:12px;margin-top:12px;line-height:1.7}
+#sched th,#sched td{padding:6px 5px}
+#sched th:first-child,#sched td:first-child{padding-left:12px}
+#sched input[type=number]{width:62px}
+#sched input[type=datetime-local]{padding:0 6px}
+#sched td.when{white-space:normal;min-width:128px;line-height:1.4}
+#sched .mat-cell{min-width:84px;max-width:116px}
+#sched select{max-width:120px}
+#sched select[data-jf=code]{max-width:none}   /* 品番は一番長い品番に合わせる（select は選択肢の最長に合わせて幅が決まる） */
+#sched select[data-jf=lineId]{max-width:96px}
+#sched input[type=datetime-local]{max-width:150px}
+.hint ul{margin:4px 0 0;padding-left:18px}
+/* 材料 */
+.msum{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.msum .mcard{background:var(--surface-2);border-radius:12px;padding:8px 14px;font-size:12px;color:var(--text-secondary);line-height:1.6}
+.msum .mcard b{color:var(--text-primary);font-size:14px;font-weight:600;margin-right:6px}
+.msum .mcard .big{color:var(--primary);font-size:16px;font-weight:600}
+.msum .mcard.ng{background:var(--crit-bg)}
+tr.waste td{background:var(--crit-bg)}
+.mgroup{margin-top:20px}
+.mgroup:first-child{margin-top:0}
+.mg-head{display:flex;align-items:center;gap:10px;margin:0 0 10px}
+.mg-head h3{margin:0;font-size:16px;font-weight:600;display:flex;align-items:center;gap:8px}
+.mg-head h3::before{content:"";width:4px;height:18px;border-radius:2px;background:var(--primary)}
+.mg-head .glines{font-size:12px;font-weight:400;color:var(--text-secondary)}
+.mg-head .count{font-size:12px;color:var(--text-secondary);background:var(--surface-2);border-radius:8px;padding:2px 8px}
+.mg-empty{padding:16px;border:1px dashed var(--border);border-radius:12px}
+.chip.place{padding:0 6px 0 10px;gap:6px;cursor:text}
+.chip.place .pl{font-size:12px;color:var(--text-secondary);white-space:nowrap}
+.chip.place input{width:110px}
+.mplan td.when{white-space:normal;min-width:150px;line-height:1.4}
+.mplan .mat-cell{max-width:none;min-width:160px}
+.mplan td.mk{color:var(--primary);font-weight:600}
+#matPlaceSeg{flex-wrap:nowrap;max-width:100%;overflow-x:auto}
+#matPlaceSeg button{white-space:nowrap}
+tr.waste:hover td{background:var(--crit-bg)}
+.wst{color:var(--critical);font-weight:600}
+.mat-cell{font-size:12px;line-height:1.5;white-space:normal;min-width:120px;max-width:170px}
+.mat-cell b{color:var(--text-primary);font-weight:600}
+td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
+#master select[data-f=matCode]{max-width:150px}
+#materials input[data-f=unit]{width:64px;min-width:0}
+</style>
+</head>
+<body>
+<div class="viz-root">
+<header class="appbar"><div class="appbar-in">
+  <div class="logo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h10v3H3zm4 6.5h12v3H7zM5 17h9v3H5z"/></svg></div>
+  <div>
+    <h1>生産スケジュール</h1>
+    <p class="sub">所要時間 ＝ 流動メーター数（作業ごと） ÷ 1分当たりメーター数（品番ごと）　／　ライン別の時間帯・重複・補充タイミングを確認</p>
+  </div>
+  <div class="spacer"></div>
+  <button class="btn text devbtn" id="deviceBtn" title="表示を切り替え：自動（端末から判定）→ PC → タブレット"></button>
+  <span class="ver" id="appVer" title="バージョン（メジャー.マイナー.ビルド.リビジョン）"></span>
+  <button class="icon-btn" id="themeBtn" title="ライト／ダーク切替" aria-label="ライト／ダーク切替"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 16V5a7 7 0 0 1 0 14z"/></svg></button>
+</div></header>
+<div class="layout">
+<nav class="rail" aria-label="ページ">
+  <a href="#home" data-nav="home"><span class="ind"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg></span><span class="lab">ホーム</span></a>
+  <a href="#schedule" data-nav="schedule"><span class="ind"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h10v3H3zm4 6.5h12v3H7zM5 17h9v3H5z"/></svg></span><span class="lab">スケジュール</span></a>
+  <a href="#materials" data-nav="materials"><span class="ind"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.8 18.4 14 10.67V6.5l1.35-1.69c.26-.33.03-.81-.39-.81H9.04c-.42 0-.65.48-.39.81L10 6.5v4.17L4.2 18.4c-.49.66-.02 1.6.8 1.6h14c.82 0 1.29-.94.8-1.6z"/></svg></span><span class="lab">材料作成計画</span></a>
+  <a href="#stock" data-nav="stock"><span class="ind"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 2H4c-1 0-2 .9-2 2v3.01c0 .72.43 1.34 1 1.69V20c0 1.1 1.1 2 2 2h14c.9 0 2-.9 2-2V8.7c.57-.35 1-.97 1-1.69V4c0-1.1-1-2-2-2zm-5 12H9v-2h6v2zm5-7H4V4h16v3z"/></svg></span><span class="lab">在庫</span></a>
+  <a href="#master" data-nav="master"><span class="ind"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg></span><span class="lab">マスター</span></a>
+</nav>
+<main class="wrap">
+
+  <!-- ========== ホーム（ポータル） ========== -->
+  <div class="page" data-page="home">
+    <div class="hero"><h2>生産スケジュール ポータル</h2></div>
+    <div class="tiles" id="homeTiles"></div>
+  </div>
+
+  <div class="page" data-page="schedule">
+  <section class="card" id="schedCard">
+    <div class="card-head"><h2>ライン別 生産スケジュール</h2><span class="count" id="jobCount"></span></div>
+    <div class="sched-bar">
+      <div class="lines-edit" id="linesEdit"></div>
+      <div class="gctl">
+        <label class="dstart" title="ガントの「時」「日」表示で、1日をこの時刻から区切ります（例：8時 → 8:00〜翌8:00）">1日の始まり<select id="dayStartSel" aria-label="1日の始まりの時刻"></select></label>
+        <div class="seg" role="group" aria-label="タイムラインの表示単位" id="gScaleSeg">
+          <button data-gs="fit">全体</button><button data-gs="hour">時</button><button data-gs="day">日</button>
+        </div>
+        <button class="icon-btn" data-gnav="-1" title="前へ" aria-label="前へ"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
+        <button class="btn text" data-gnav="0" title="今日を表示"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11zM7 11h5v5H7z"/></svg>今日</button>
+        <button class="icon-btn" data-gnav="1" title="次へ" aria-label="次へ"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button>
+      </div>
+    </div>
+    <div id="alerts"></div>
+    <div class="legend"><span class="grange" id="gRange"></span><span style="flex:1"></span><span id="prodLegend" class="plegend"></span><span><i style="background:var(--critical)"></i>⚠ 同一ラインで時間帯が重複</span><span><b style="color:var(--text-primary)">▼</b> 補充タイミング</span></div>
+    <div class="jtray-head"><b>開始未定の作業</b><span class="count" id="jobTrayCount"></span><span class="sub2">カードをガントのラインに置くと、その位置が開始時刻になります（10分刻み）。ガントのバーは左右で時刻、上下でラインを変えられ、ここへ戻すと未定に戻ります。</span></div>
+    <div class="jtray" id="jobTray"></div>
+    <div class="gantt chart" id="gantt"></div>
+    <div class="divider"></div>
+    <div class="tablewrap">
+      <table id="sched"><thead></thead><tbody></tbody></table>
+    </div>
+    <div class="row-actions">
+      <button class="btn primary" id="addJob"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>作業を追加</button>
+      <button class="btn" id="packJobs" title="各ラインの作業を開始時刻順に、前の作業の終了直後へ詰め直して重複を解消します"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h2V3c-1.1 0-2 .9-2 2zm0 8h2v-2H3v2zm4 8h2v-2H7v2zM3 9h2V7H3v2zm10-6h-2v2h2V3zm6 0v2h2c0-1.1-.9-2-2-2zM5 21v-2H3c0 1.1.9 2 2 2zm-2-4h2v-2H3v2zM9 3H7v2h2V3zm2 18h2v-2h-2v2zm8-8h2v-2h-2v2zm0 8c1.1 0 2-.9 2-2h-2v2zm0-12h2V7h-2v2zm0 8h2v-2h-2v2zm-4 4h2v-2h-2v2zm0-16h2V3h-2v2zM7 17h10V7H7v10z"/></svg>重複を解消（前詰め）</button>
+    </div>
+    <div class="hint"><ul>
+      <li>終了時刻 ＝ 開始 ＋ 流動メーター数 ÷ 1分当たりメーター数。24時間連続で計算します（稼働時間・曜日の制限なし）。</li>
+      <li>流動メーター数は毎回変わるため<b>作業ごとに入力</b>します（未入力は赤枠）。作業を追加したり品番を選び直したときは、同じ品番の直近の作業の値が初期値として入ります。</li>
+      <li>1分当たり(m/分)とガントの色は<b>製品マスターで品番ごとに設定</b>します（色見本をクリックで変更）。</li>
+      <li>▼補充タイミングは、マスターの「補充間隔」ぶん稼働するごとに表示します（ラインは止めず、終了時刻にも影響しません）。</li>
+      <li>作業はラインごとの「このラインに作業を追加」で追加します（下の「作業を追加」は最も早く空くラインに追加）。<b>開始は「未定」</b>で入り、「未定」を押すとそのラインの最後の作業の終了時刻が入ります（✕で未定に戻せます）。</li>
+      <li>開始が未定の作業は、所要時間だけを表示し、ガント・重複・補充には含めません（材料作成計画では「#未定」のロットとして数えます）。</li>
+      <li><b>ガントで直接動かせます</b>：「開始未定の作業」のカードをガントのラインに置くと、その位置が開始時刻になります。ガントのバーは左右にスライドで開始時刻、上下で別のラインへ移せ、カード置き場へ戻すと開始が未定に戻ります。時刻は10分刻みで、重なっても置けます（赤で表示）。タブレットでは長押ししてから動かします。</li>
+    </ul></div>
+  </section>
+  </div>
+
+  <div class="page" data-page="materials">
+  <section class="card" id="matBoardCard">
+    <div class="card-head"><h2>週間ボード（材料の作成日）</h2><span class="count" id="boardCount"></span></div>
+    <div class="sched-bar">
+      <span class="grange" id="boardRange"></span>
+      <div class="gctl">
+        <div class="seg" role="group" aria-label="表示する作成場所" id="boardPlaceSeg"></div>
+        <button class="icon-btn" data-bnav="-1" title="前の週" aria-label="前の週"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
+        <button class="btn text" data-bnav="0" title="今週を表示"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11zM7 11h5v5H7z"/></svg>今週</button>
+        <button class="icon-btn" data-bnav="1" title="次の週" aria-label="次の週"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button>
+      </div>
+    </div>
+    <div class="lines-edit board-lines" id="halfLines"></div>
+    <div id="boardAlerts"></div>
+    <div id="boardSelInfo" class="selinfo"></div>
+    <div class="legend" id="boardLegend"></div>
+    <div class="board" id="board"></div>
+    <div class="tray-head"><b>置き場（未配置）</b><span class="count" id="trayCount"></span><span style="flex:1"></span><button class="btn text danger sm" id="boardReset" title="表示中の場所のロットを、すべて置き場に戻します">すべて置き場に戻す</button></div>
+    <div class="tray dropzone" id="tray" data-day=""></div>
+    <div class="hint"><ul>
+      <li>カード1枚が1ロットです。カードをドラッグして、<b>材料を作成する日</b>（月〜土）の枠に置きます。同じ枠の中は上から作る順に並べます。置き場に戻すと未配置になります。</li>
+      <li><b>昼／夜で分けるライン</b>：ONにしたラインのロットは「昼」「夜」の枠に、OFFのラインのロットは「終日」の枠に置きます（ほかの枠に落としても、合う枠に入ります）。ボードには表示中のロットに必要な段だけを出します。複数ラインで使うロットは、どれかのラインがONなら昼／夜です。</li>
+      <li><b>置いたカードには使用期限</b>（作成日＋静置時間＋使用期限。日付のみ）を表示します。作成日が「作成する時間帯」の日付から外れると、カードが赤くなり上にエラーを表示します（置くことはできます）。</li>
+      <li><b>#未定</b> のカードは、生産開始が未定の作業の分です。使用量の合計からロット数だけを求めています（時間帯のチェックはしません）。</li>
+      <li>ドラッグできない環境では、カードをクリックして選び、置きたい枠（または置き場）をクリックしても移せます。</li>
+      <li>カードの「作成 〜○○」は、作成する時間帯の最も遅い時刻（この時刻までに作り終える）、「期限」は置いた日から求めた使用期限です。ライン・作成場所などの詳しい内容は、カードにマウスを乗せると表示されます。配置は「そのロットを最初に使う作業」にひも付けて保存するので、前に作業を足すなどしてロット番号が変わっても、置いたカードは同じロットのままです。作業の削除などで対応するロットが無くなった配置は、ボードから外して上に知らせます（#未定のロットは番号で保存します）。</li>
+    </ul></div>
+  </section>
+
+  <section class="card" id="matPlanCard">
+    <div class="card-head"><h2>材料作成計画</h2><span class="count" id="lotCount"></span></div>
+    <div class="sched-bar">
+      <div class="lines-edit" id="placeEdit"></div>
+      <div class="gctl"><div class="seg" role="group" aria-label="表示する作成場所" id="matPlaceSeg"></div></div>
+    </div>
+    <div id="matAlerts"></div>
+    <div id="matGroups"></div>
+    <div class="hint"><ul>
+      <li>材料使用量 ＝ 流動メーター数 × 1m当たりの材料使用量（kg/m、製品マスター）。1ロットの量（kg/g）に換算してロット数を求めます。ロットは流動の進み具合に合わせて順に使い、余りは同じ場所で同じ材料を使う次の作業へ持ち越します（品番をまたいで共有）。</li>
+      <li><b>材料の作成場所</b>：ロットは場所ごとに計算します。空欄（単独）のラインはそのラインだけで計算し、同じ場所名を入れたライン（例：ラインBとCに同じ名前）はまとめて計算します。右上で表示する場所を切り替えられます。</li>
+      <li><b>作成する時間帯</b>：この間に作成を終えれば、静置時間のあと使い始めに間に合い、使用期限（静置終了から）内に使い切れます。</li>
+      <li>使用期限までに使い切れない分は<b>廃棄</b>として赤で表示し、続きは次のロットで流します。最後のロットの使い残しは「余り」です。</li>
+    </ul></div>
+  </section>
+  </div>
+
+  <div class="page" data-page="stock">
+  <section class="card" id="stockCard">
+    <div class="card-head"><h2>材料の在庫（端数）</h2><span class="count" id="stockCount"></span></div>
+    <div id="stockAlerts"></div>
+    <div class="tablewrap">
+      <table id="stockTbl"><thead></thead><tbody></tbody></table>
+    </div>
+    <div class="row-actions">
+      <button class="btn primary" id="addStock"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>在庫を追加</button>
+    </div>
+    <div class="hint"><ul>
+      <li>作ったロットの使い残し（端数）を、材料・作成場所・作成日時・量で入力します。</li>
+      <li>材料作成計画では、同じ作成場所・同じ材料の在庫を<b>新しいロットより先に</b>使います（使えるようになった順＝作成日時＋静置時間の早い順。使用期限内だけ）。足りない分だけ新しいロットを作ります。</li>
+      <li>使い始め ＝ 作成日時 ＋ 静置時間、使用期限 ＝ 使い始め ＋ 使用期限（日）。期限までに使い切れない分は「廃棄」と表示します。</li>
+      <li>「計画での使用」は計算上の予定です。実際に使い終わったら、量を減らすか行を削除してください（自動では消えません）。</li>
+      <li>開始が未定の作業の分（#未定のロット）には在庫を使いません。</li>
+    </ul></div>
+  </section>
+  </div>
+
+  <div class="page" data-page="master">
+  <section class="card">
+    <div class="card-head"><h2 id="tableTitle">製品マスター</h2><span class="count" id="prodCount"></span></div>
+    <div class="tablewrap">
+      <table id="master">
+        <thead></thead>
+        <tbody></tbody>
+        <tfoot></tfoot>
+      </table>
+    </div>
+    <div class="row-actions">
+      <button class="btn primary" id="addRow"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>製品を追加</button>
+      <button class="btn" id="exportCsv"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>CSVエクスポート</button>
+      <label class="btn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z"/></svg>CSVインポート<input type="file" id="importCsv" accept=".csv,text/csv" hidden></label>
+      <span style="flex:1"></span>
+      <button class="btn text danger" id="resetData"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>サンプルに戻す</button>
+    </div>
+    <div class="hint">CSV形式：製品コード,製品名,1分当たりメーター数(m/分),補充間隔,補充単位(分/時間),色(#RRGGBB),材料コード,1m当たり材料使用量(kg/m)　／　補充間隔＝稼働時間がこの長さに達するごとに補充（0は補充なし）　／　編集内容はこのブラウザに自動保存されます。</div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>材料マスター</h2><span class="count" id="matCount"></span></div>
+    <div class="tablewrap">
+      <table id="materials"><thead></thead><tbody></tbody></table>
+    </div>
+    <div class="row-actions">
+      <button class="btn primary" id="addMat"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>材料を追加</button>
+      <button class="btn" id="exportMatCsv"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>CSVエクスポート</button>
+      <label class="btn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z"/></svg>CSVインポート<input type="file" id="importMatCsv" accept=".csv,text/csv" hidden></label>
+    </div>
+    <div class="hint">CSV形式：材料コード,材料名,単位(kg/g),1ロットの量,静置時間,静置単位(なし/分/時間),使用期限(日),色(#RRGGBB)　／　色は週間ボードのカードの色です（色見本をクリックで変更）　／　使用期限は静置が終わってからの日数（0は期限なし、0.5＝12時間）　／　静置しない材料は単位で「（なし）」を選びます　／　材料コードを変えると、その材料を使っている品番も追従します。</div>
+  </section>
+  </div>
+</main>
+</div>
+<div class="tip" id="tip"></div>
+<dialog class="dlg" id="confirmDlg" aria-labelledby="confirmTitle">
+  <form method="dialog">
+    <h3 id="confirmTitle"></h3>
+    <div class="dlg-body" id="confirmBody"></div>
+    <div class="dlg-actions"><button class="btn text" value="cancel" id="confirmCancel">キャンセル</button><button class="btn danger-fill" value="ok" id="confirmOk">削除</button></div>
+  </form>
+</dialog>
+</div>
+
+<script>
+(() => {
+  const APP_VERSION = '0.14.1.2';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
+  document.getElementById('appVer').textContent = 'v' + APP_VERSION;
+  const UNITS = {
+    hour:  { label: '時', long: '時間', per: '1時間' },
+    day:   { label: '日', long: '日',   per: '1日'  },
+    week:  { label: '週', long: '週',   per: '1週'  },
+    month: { label: '月', long: 'ヶ月', per: '1ヶ月' },
+  };
+  const SRC_UNITS = { min: { label: '分', m: 1 }, hour: { label: '時間', m: 60 }, day: { label: '日', m: null } };
+  // 保存キー。v1 に残っている古いデータ（材料機能より前の版など）は読まず、初回はサンプルで始める
+  const STORE_KEY = 'product-leadtime-dashboard-v2';
+  const THEME_KEY = 'product-leadtime-dashboard-v1-theme';   // テーマは従来のキーを継続
+  // 品番の既定色（青・黄・アクア・橙・紫・桃・緑・茶・灰・紺）。赤は「重複」の警告色なので既定では使わない
+  const PALETTE = ['#257de0', '#f2a600', '#00b894', '#f47230', '#6a4ce2', '#ee7fac', '#008a17', '#8d6e63', '#78909c', '#283593'];
+  // 背景色に合わせて文字色（黒／白）を選ぶ
+  function inkFor(hex){
+    const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return '#ffffff';
+    const n = parseInt(m[1], 16), lin = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+    const L = 0.2126 * lin(n >> 16 & 255) + 0.7152 * lin(n >> 8 & 255) + 0.0722 * lin(n & 255);
+    return (1.05) / (L + 0.05) >= (L + 0.05) / 0.05 ? '#ffffff' : '#1b1c1f';
+  }
+  const colorOf = p => (p && p.color) || PALETTE[0];
+  const materialByCode = c => c ? (state.materials || []).find(m => m.code === c) : undefined;
+  const durMin = (v, u) => u === 'none' ? 0 : (Number(v) || 0) * (u === 'min' ? 1 : u === 'day' ? 1440 : 60);   // なし/分/時間/日 → 分
+  const REST_UNITS = { none: '（なし）', min: '分', hour: '時間' };
+  const MAT_UNITS = ['kg', 'g'];
+  // 材料の既定色（濃い青緑・濃い紫・オリーブ・こげ茶・青灰・からし・深緑・藍）。品番の既定色（PALETTE）・重複の赤と見分けやすい色
+  const MAT_PALETTE = ['#00727d', '#7b1fa2', '#4a7a25', '#5d4037', '#455a64', '#827717', '#00695c', '#4527a0'];
+  const matColor = m => (m && m.color) || MAT_PALETTE[0];
+  // 材料の最初の色：その材料を使っている品番（製品マスターで先にあるもの）の色。使っている品番が無ければ MAT_PALETTE から
+  const defaultMatColor = (code, i, products) => { const p = (products || []).find(v => v.matCode && v.matCode === code && /^#[0-9a-f]{6}$/i.test(v.color || ''));
+    return p ? p.color : MAT_PALETTE[i % MAT_PALETTE.length]; };
+  const kgPerUnit = m => m && m.unit === 'g' ? 0.001 : 1;   // 材料の単位1つが何kgか（1m当たり使用量 kg/m → 材料の単位へ換算）
+  const ICONS = {"add": "M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z", "del": "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z", "close": "M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z", "prev": "M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z", "next": "M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z", "today": "M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11zM7 11h5v5H7z", "theme": "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 16V5a7 7 0 0 1 0 14z", "warn": "M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z", "ok": "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z", "pack": "M3 5h2V3c-1.1 0-2 .9-2 2zm0 8h2v-2H3v2zm4 8h2v-2H7v2zM3 9h2V7H3v2zm10-6h-2v2h2V3zm6 0v2h2c0-1.1-.9-2-2-2zM5 21v-2H3c0 1.1.9 2 2 2zm-2-4h2v-2H3v2zM9 3H7v2h2V3zm2 18h2v-2h-2v2zm8-8h2v-2h-2v2zm0 8c1.1 0 2-.9 2-2h-2v2zm0-12h2V7h-2v2zm0 8h2v-2h-2v2zm-4 4h2v-2h-2v2zm0-16h2V3h-2v2zM7 17h10V7H7v10z", "down": "M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z", "up": "M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z", "reset": "M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z", "line": "M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z", "gantt": "M3 4h10v3H3zm4 6.5h12v3H7zM5 17h9v3H5z"};
+  Object.assign(ICONS, {
+    drag: 'M11 18c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2zm-2-8c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0-6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm6 4c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z',
+    home: 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z',
+    mat: 'M19.8 18.4 14 10.67V6.5l1.35-1.69c.26-.33.03-.81-.39-.81H9.04c-.42 0-.65.48-.39.81L10 6.5v4.17L4.2 18.4c-.49.66-.02 1.6.8 1.6h14c.82 0 1.29-.94.8-1.6z',
+    master: 'M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z',
+    arrow: 'M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z',
+    stock: 'M20 2H4c-1 0-2 .9-2 2v3.01c0 .72.43 1.34 1 1.69V20c0 1.1 1.1 2 2 2h14c.9 0 2-.9 2-2V8.7c.57-.35 1-.97 1-1.69V4c0-1.1-1-2-2-2zm-5 12H9v-2h6v2zm5-7H4V4h16v3z',
+  });
+  const icon = (n, cls = 'i') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
+
+  const SAMPLE = {
+    settings: { hpd: 8, dpw: 5, dpm: 20, lines: 1 },
+    unit: 'hour',
+    products: [   // usage＝1m当たり材料使用量（kg/m）
+      { code: 'P-001', name: '制御盤 A型',     mpm: 1.2, color: '#257de0', refill: 1,  refillUnit: 'hour', matCode: 'M-01', usage: 0.208 },
+      { code: 'P-002', name: '制御盤 B型',     mpm: 0.9, color: '#f2a600', refill: 1,  refillUnit: 'hour', matCode: 'M-02', usage: 0.069 },
+      { code: 'P-003', name: 'センサーユニット', mpm: 0.3, color: '#00b894', refill: 40, refillUnit: 'min',  matCode: 'M-03', usage: 0.3 },
+    ],
+    matColorFromProduct: true,
+    dayStart: 0,                 // ガントの1日の始まり（時。0〜23。v0.13.0.0）
+    lotKeyVer: 2,                // 週間ボードの配置のキーの形（2＝作業にひも付け。v0.9.0.0）
+    stock: [ { id: 'S1', matCode: 'M-01', place: 'L:L1', made: '2026-11-25T18:00', qty: 8 } ],   // 材料の在庫（端数）。place＝作成場所キー、made＝作成日時、qty＝量（材料の単位）
+    halfLines: { L2: true },     // 週間ボードで午前／午後に分けるライン（サンプル：ラインB）   // 材料の最初の色を品番の色にした版（移行の判定用）
+    materials: [   // unit＝1ロットの量の単位（kg/g）、shelf＝使用期限（日）、color＝使っている品番の色
+      { code: 'M-01', name: '材料A', unit: 'kg', lotSize: 25, rest: 12, restUnit: 'hour', shelf: 14, color: '#257de0' },
+      { code: 'M-02', name: '材料B', unit: 'kg', lotSize: 12, rest: 0,  restUnit: 'none', shelf: 5,  color: '#f2a600' },
+      { code: 'M-03', name: '材料C', unit: 'kg', lotSize: 40, rest: 0,  restUnit: 'none', shelf: 7,  color: '#00b894' },
+    ],
+    lines: [ { id: 'L1', name: 'ラインA', place: '' }, { id: 'L2', name: 'ラインB', place: 'ラインB・C' }, { id: 'L3', name: 'ラインC', place: 'ラインB・C' } ],   // place＝材料の作成場所
+    schedule: [
+      { id: 'J1', lineId: 'L1', code: 'P-001', meters: 300, start: '2026-11-26T08:00' },
+      { id: 'J2', lineId: 'L1', code: 'P-001', meters: 300, start: '2026-11-26T12:20' },
+      { id: 'J3', lineId: 'L1', code: 'P-002', meters: 270, start: '2026-11-26T17:30' },
+      { id: 'J4', lineId: 'L2', code: 'P-003', meters: 300, start: '2026-11-26T07:30' },
+    ],
+  };
+
+  let state = load();
+
+  function load(){
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      if (raw) { const s = JSON.parse(raw); if (s && s.products && s.settings) {
+        if (!s.lines) { s.lines = SAMPLE.lines.slice(); s.schedule = SAMPLE.schedule.slice(); }
+        if (!s.schedule) s.schedule = [];
+        s.products.forEach(p => {
+          if (p.refill === undefined) { p.refill = 0; p.refillUnit = 'hour'; }
+          if (p.meters === undefined && p.time !== undefined) {   // 旧形式（所要時間を直接入力）からの移行：結果が変わらないよう m/時=1 で置換
+            const t = Number(p.time) || 0;
+            const h = p.srcUnit === 'day' ? t * s.settings.hpd : p.srcUnit === 'min' ? t / 60 : t;
+            p.meters = +h.toFixed(4); p.mph = 1; delete p.time; delete p.srcUnit;
+          }
+          if (p.mpm === undefined && p.mph !== undefined) {      // m/時 → m/分 へ移行（所要時間の結果は変えない）
+            p.mpm = +((Number(p.mph) || 0) / 60).toPrecision(6); delete p.mph;
+          }
+        });
+        const has = v => v !== undefined && v !== null && v !== '';
+        // 流動メーター数は作業ごとの入力：未入力の作業には旧マスター値をコピー
+        s.schedule.forEach(j => {
+          const p = s.products.find(v => v.code === j.code);
+          if (p && !has(j.meters) && has(p.meters)) j.meters = p.meters;
+        });
+        // m/分 は製品マスターで固定：マスターに無ければ、その品番の直近の作業の値を採用
+        s.products.forEach(p => {
+          if (!has(p.mpm)) {
+            const last = s.schedule.filter(j => j.code === p.code && has(j.mpm)).sort((a, b) => String(b.start).localeCompare(String(a.start)))[0];
+            if (last) p.mpm = Number(last.mpm);
+          }
+          delete p.meters; delete p.qty;
+        });
+        s.schedule.forEach(j => { delete j.mpm; });
+        // 数量の項目を廃止（v0.8.0.0）：数量が1以外の作業は、流動メーター数に数量を掛けた値にする（所要時間・材料の量は変わらない）
+        s.schedule.forEach(j => {
+          if (j.qty !== undefined) {
+            const q = Number(j.qty);
+            if (q !== 1 && has(j.meters)) j.meters = +(Number(j.meters) * (isFinite(q) ? q : 0)).toPrecision(10);
+            delete j.qty;
+          }
+        });
+        // 色：未設定の品番には既定の色を順に割り当て
+        s.products.forEach((p, i) => { if (!p.color) p.color = PALETTE[i % PALETTE.length]; });
+        // 材料（追加機能）：材料マスターが無い版は空で開始。品番は「材料なし」とし、スケジュールの計算結果は変えない
+        if (!Array.isArray(s.materials)) s.materials = [];
+        if (!Array.isArray(s.stock)) s.stock = [];
+        if (!(Number(s.dayStart) >= 0 && Number(s.dayStart) < 24)) s.dayStart = 0;   // 1日の始まり（v0.13.0.0）：無い版は 0時（表示は変わらない）                                   // 材料の在庫（v0.12.0.0）：無い版は空（計算結果は変わらない）
+        s.lines.forEach(l => { if (l.place === undefined) l.place = ''; });   // 材料の作成場所（空＝ライン単独）
+        s.products.forEach(p => { if (p.matCode === undefined) p.matCode = ''; if (p.usage === undefined) p.usage = ''; });
+        s.materials.forEach(m => {
+          // 使用期限は「日」で持つ：時間・分で持っていた版から換算（期限の長さは変えない）
+          if (m.shelfUnit !== undefined) { const v = Number(m.shelf) || 0; m.shelf = +(m.shelfUnit === 'min' ? v / 1440 : m.shelfUnit === 'day' ? v : v / 24).toPrecision(6); delete m.shelfUnit; }
+          // 静置時間 0 は「（なし）」
+          if (!(Number(m.rest) > 0)) { m.rest = 0; m.restUnit = 'none'; }
+          else if (!['min', 'hour'].includes(m.restUnit)) m.restUnit = 'hour';
+          // 材料の単位は kg / g のどちらか（1m当たり使用量は kg/m で入力し、この単位に換算する）
+          if (m.unit !== 'g') m.unit = 'kg';
+        });
+        // 材料の色（週間ボードのカード）：未設定なら、使っている品番の色。
+        // v0.5.0.0 で自動で付けた既定色（MAT_PALETTE の順番どおりの色）のままの材料も、品番の色に置き換える（自分で変えた色はそのまま）
+        s.materials.forEach((m, i) => {
+          if (!/^#[0-9a-f]{6}$/i.test(m.color || '')) m.color = defaultMatColor(m.code, i, s.products);
+          else if (!s.matColorFromProduct && m.color.toLowerCase() === MAT_PALETTE[i % MAT_PALETTE.length]) m.color = defaultMatColor(m.code, i, s.products);
+        });
+        s.matColorFromProduct = true;
+        return s;
+      } }
+    } catch(e) {}
+    return JSON.parse(JSON.stringify(SAMPLE));
+  }
+  function save(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch(e) {} }
+
+  // ---- 換算 ----
+  const S = () => state.settings;
+  const REFILL_UNITS = { min: '分', hour: '時間' };
+  const refillMinutes = p => (Number(p.refill) || 0) * (p.refillUnit === 'min' ? 1 : 60);
+  function periodMinutes(unit){
+    const { hpd, dpw, dpm } = S();
+    return { hour: 60, day: hpd*60, week: hpd*dpw*60, month: hpd*dpm*60 }[unit];
+  }
+  const conv = (min, unit) => min / periodMinutes(unit);
+  function fmt(v, d){
+    if (!isFinite(v)) return '—';
+    const a = Math.abs(v); const digits = d ?? (a >= 100 ? 0 : a >= 10 ? 1 : a >= 0.1 || a === 0 ? 2 : a >= 0.01 ? 3 : 4);
+    return v.toLocaleString('ja-JP', { maximumFractionDigits: digits, minimumFractionDigits: 0 });
+  }
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  // ---- 描画 ----
+  function render(){
+    state.settings.lines = Math.max(1, state.lines.length);
+    const rows = state.products.map(p => ({ p }));
+    renderTable(rows);
+    renderMaterials();
+    renderSchedule('hour', UNITS.hour);
+    renderStock();                                           // 在庫の使用状況は材料の計算（renderSchedule の中）の後
+  }
+
+  function renderTable(rows){
+    const t = document.getElementById('master');
+    t.tHead.innerHTML = `<tr>
+      <th class="dragcol" title="つまみをドラッグして順番を入れ替え"></th><th>色</th><th>製品コード</th><th>製品名</th><th class="num" title="ラインが1分間に流せるメーター数（製品ごとに固定）">1分当たり<br>(m/分)</th>
+      <th class="num" title="稼働時間がこの間隔に達するごとに補充（0＝補充なし）">補充間隔</th><th>単位</th>
+      <th title="この品番で使う材料（材料マスターから選択）">材料</th><th class="num" title="流動1mあたりに使う材料の量（kg）">1m当たり<br>材料使用量(kg/m)</th><th></th></tr>`;
+    t.tBodies[0].innerHTML = rows.map((r, i) => `<tr data-i="${i}">
+      ${rowHandle(i, r.p.code)}
+      <td><label class="swatch" style="background:${colorOf(r.p)}" title="クリックで色を変更"><input type="color" data-f="color" value="${esc(colorOf(r.p))}" aria-label="ガントの色"></label></td>
+      <td><input type="text" data-f="code" value="${esc(r.p.code)}" style="min-width:80px"></td>
+      <td><input type="text" data-f="name" value="${esc(r.p.name)}" style="min-width:200px"></td>
+      <td class="num"><input type="number" inputmode="decimal" data-f="mpm" min="0" step="any" class="${Number(r.p.mpm) > 0 ? '' : 'need'}" value="${esc(r.p.mpm ?? '')}" placeholder="必須"></td>
+      <td class="num"><input type="number" inputmode="decimal" data-f="refill" min="0" step="any" value="${esc(r.p.refill ?? 0)}" title="0＝補充なし"></td>
+      <td><select data-f="refillUnit">${Object.entries(REFILL_UNITS).map(([k,v])=>`<option value="${k}" ${k===(r.p.refillUnit||'hour')?'selected':''}>${v}</option>`).join('')}</select></td>
+      <td><select data-f="matCode"><option value="" ${r.p.matCode ? '' : 'selected'}>（なし）</option>${(r.p.matCode && !materialByCode(r.p.matCode)) ? `<option value="${esc(r.p.matCode)}" selected>${esc(r.p.matCode)}（未登録）</option>` : ''}${state.materials.map(m => `<option value="${esc(m.code)}" ${m.code === r.p.matCode ? 'selected' : ''}>${esc(m.code)}　${esc(m.name)}</option>`).join('')}</select></td>
+      <td class="num">${r.p.matCode ? `<input type="number" inputmode="decimal" data-f="usage" min="0" step="any" class="${Number(r.p.usage) > 0 ? '' : 'need'}" value="${esc(r.p.usage ?? '')}" placeholder="必須"><span class="unit">kg/m</span>` : '<span class="ro">—</span>'}</td>
+      <td><button class="icon-btn danger" data-del="${i}" title="削除" aria-label="削除">${icon('del')}</button></td></tr>`).join('');
+    t.tFoot.innerHTML = '';
+    document.getElementById('prodCount').textContent = `${state.products.length} 品番`;
+  }
+
+  // ---- イベント ----
+  const tbody = document.querySelector('#master tbody');
+  tbody.addEventListener('input', e => {
+    if (e.target.dataset.f !== 'color') return;
+    const tr = e.target.closest('tr'); const p = state.products[+tr.dataset.i];
+    p.color = e.target.value; e.target.parentElement.style.background = p.color;
+    save(); renderSchedule('hour', UNITS.hour);
+  });
+  tbody.addEventListener('change', e => {
+    const tr = e.target.closest('tr'), f = e.target.dataset.f; if (!tr || !f) return;
+    const p = state.products[+tr.dataset.i];
+    if (f === 'usage') { const v = e.target.value.trim(); p.usage = v === '' || isNaN(parseFloat(v)) ? '' : Math.max(0, parseFloat(v)); }
+    else p[f] = (f === 'refill' || f === 'mpm') ? Math.max(0, parseFloat(e.target.value) || 0) : e.target.value;
+    save(); render();
+  });
+  tbody.addEventListener('click', async e => {
+    const b = e.target.closest('[data-del]'); if (!b) return;
+    const p = state.products[+b.dataset.del]; if (!p) return;
+    const n = state.schedule.filter(j => j.code === p.code).length;
+    const ok = await askConfirm({ title: '製品を削除しますか？',
+      lines: [`「${[p.code, p.name].filter(Boolean).join('　') || '（名前なし）'}」を製品マスターから削除します。元に戻すことはできません。`],
+      warn: n ? [`作業一覧でこの品番を使っている作業が ${n} 件あります。削除すると、それらの作業は「品番を選択」の状態になり、ガントと材料の計算から外れます。`] : [] });
+    if (!ok) return;
+    const k = state.products.indexOf(p); if (k < 0) return;
+    state.products.splice(k, 1); save(); render();
+  });
+  document.getElementById('addRow').addEventListener('click', () => {
+    const n = state.products.length + 1;
+    state.products.push({ code: 'P-' + String(n).padStart(3,'0'), name: '新規製品', mpm: '', color: PALETTE[state.products.length % PALETTE.length], refill: 0, refillUnit: 'hour', matCode: '', usage: '' });
+    save(); render();
+    const inputs = tbody.querySelectorAll('tr:last-child input[data-f="name"]'); if (inputs[0]) inputs[0].select();
+  });
+  document.getElementById('resetData').addEventListener('click', () => {
+    state = JSON.parse(JSON.stringify(SAMPLE)); save(); render();
+  });
+
+  // CSV
+  const UNIT_FROM_LABEL = { '分':'min','min':'min','時間':'hour','時':'hour','h':'hour','hour':'hour','日':'day','d':'day','day':'day' };
+  document.getElementById('exportCsv').addEventListener('click', () => {
+    const q = v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g,'""')}"` : v;
+    const lines = ['製品コード,製品名,1分当たりメーター数(m/分),補充間隔,補充単位,色,材料コード,1m当たり材料使用量(kg/m)',
+      ...state.products.map(p => [p.code, p.name, p.mpm ?? '', p.refill || 0, REFILL_UNITS[p.refillUnit || 'hour'], colorOf(p), p.matCode || '', p.matCode ? (p.usage ?? '') : ''].map(q).join(','))];
+    downloadCsv(lines, '製品マスター.csv');
+  });
+  const csvQ = v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g,'""')}"` : v;
+  function downloadCsv(lines, name){
+    const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  async function readCsvFile(f){
+    const buf = await f.arrayBuffer();
+    let text = new TextDecoder('utf-8').decode(buf);
+    if (text.includes('\ufffd')) { try { text = new TextDecoder('shift_jis').decode(buf); } catch(_){} }
+    return parseCsv(text.replace(/^\ufeff/, ''));
+  }
+  function parseCsv(text){
+    const out = []; let row = [], cur = '', inQ = false;
+    for (let i = 0; i < text.length; i++){
+      const c = text[i];
+      if (inQ){ if (c === '"'){ if (text[i+1] === '"'){ cur += '"'; i++; } else inQ = false; } else cur += c; }
+      else if (c === '"') inQ = true;
+      else if (c === ','){ row.push(cur); cur=''; }
+      else if (c === '\n' || c === '\r'){ if (c==='\r' && text[i+1]==='\n') i++; row.push(cur); out.push(row); row=[]; cur=''; }
+      else cur += c;
+    }
+    if (cur !== '' || row.length) { row.push(cur); out.push(row); }
+    return out.filter(r => r.some(x => x.trim() !== ''));
+  }
+  document.getElementById('importCsv').addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return;
+    const buf = await f.arrayBuffer();
+    let text = new TextDecoder('utf-8').decode(buf);
+    if (text.includes('�')) { try { text = new TextDecoder('shift_jis').decode(buf); } catch(_){} }
+    text = text.replace(/^﻿/, '');
+    const rows = parseCsv(text);
+    // 見出し行があれば列名で判定（旧形式のCSVも読める）。無ければ現行の列順とみなす
+    let col = { code: 0, name: 1, mpm: 2, mph: -1, refill: 3, unit: 4, color: 5, mat: 6, usage: 7 };
+    if (rows.length && /製品コード|品番/.test(rows[0][0] || '')) {
+      const h = rows.shift().map(v => v.trim());
+      const find = re => h.findIndex(v => re.test(v));
+      col = { code: 0, name: find(/製品名/), mpm: find(/m\/分/), mph: find(/m\/時/), refill: find(/補充間隔/), unit: find(/補充単位|^単位/), color: find(/^色/), mat: find(/材料コード/), usage: find(/材料使用量/) };
+    }
+    const at = (r, k) => (col[k] >= 0 ? (r[col[k]] || '') : '').trim();
+    const products = rows.map((r, i) => {
+      const mpm = at(r, 'mpm') !== '' ? parseFloat(at(r, 'mpm')) : at(r, 'mph') !== '' ? parseFloat(at(r, 'mph')) / 60 : NaN;
+      const old = state.products.find(p => p.code === at(r, 'code'));
+      return {
+        code: at(r, 'code'), name: at(r, 'name'),
+        mpm: isFinite(mpm) && mpm > 0 ? +mpm.toPrecision(6) : (old ? old.mpm : ''),
+        refill: Math.max(0, parseFloat(at(r, 'refill')) || 0),
+        refillUnit: ['分', 'min'].includes(at(r, 'unit')) ? 'min' : 'hour',
+        color: /^#[0-9a-f]{6}$/i.test(at(r, 'color')) ? at(r, 'color') : (old && old.color) || PALETTE[i % PALETTE.length],
+        // 材料の列が無い（旧形式の）CSVでは、既存の品番の設定を引き継ぐ
+        matCode: (col.mat >= 0 && r.length > col.mat) ? at(r, 'mat') : (old ? old.matCode || '' : ''),
+        usage: (col.mat >= 0 && r.length > col.mat) ? (isFinite(parseFloat(at(r, 'usage'))) ? Math.max(0, parseFloat(at(r, 'usage'))) : '') : (old ? old.usage ?? '' : ''),
+      };
+    }).filter(p => p.code || p.name);
+    if (products.length) { state.products = products; save(); render(); }
+    else alertless('CSVから製品を読み込めませんでした');
+    e.target.value = '';
+  });
+  // ================= 材料マスター =================
+  function renderMaterials(){
+    const t = document.getElementById('materials');
+    const restSel = v => `<select data-f="restUnit">${Object.entries(REST_UNITS).map(([k, l]) => `<option value="${k}" ${k === (v || 'none') ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+    t.tHead.innerHTML = `<tr><th class="dragcol" title="つまみをドラッグして順番を入れ替え"></th><th title="週間ボードのカードの色">色</th><th>材料コード</th><th>材料名</th><th>単位</th><th class="num" title="1回の作成でできる量">1ロットの量</th>
+      <th class="num" title="作成してから使えるようになるまでの時間（静置しない材料は単位で「（なし）」を選ぶ）">静置時間</th><th>単位</th><th class="num" title="静置が終わってから使い切るまでの日数（0＝期限なし、小数可：0.5＝12時間）">使用期限<br>(日・静置後)</th><th>使用している品番</th><th></th></tr>`;
+    t.tBodies[0].innerHTML = state.materials.length ? state.materials.map((m, i) => {
+      const users = state.products.filter(p => p.matCode && p.matCode === m.code).map(p => p.code);
+      return `<tr data-i="${i}">
+      ${rowHandle(i, m.code)}
+      <td><label class="swatch" style="background:${matColor(m)}" title="クリックで色を変更"><input type="color" data-f="color" value="${esc(matColor(m))}" aria-label="材料の色"></label></td>
+      <td><input type="text" data-f="code" value="${esc(m.code)}" style="min-width:80px"></td>
+      <td><input type="text" data-f="name" value="${esc(m.name)}" style="min-width:160px"></td>
+      <td><select data-f="unit">${MAT_UNITS.map(u => `<option value="${u}" ${u === (m.unit || 'kg') ? 'selected' : ''}>${u}</option>`).join('')}</select></td>
+      <td class="num"><input type="number" inputmode="decimal" data-f="lotSize" min="0" step="any" class="${Number(m.lotSize) > 0 ? '' : 'need'}" value="${esc(m.lotSize ?? '')}" placeholder="必須"></td>
+      <td class="num">${m.restUnit === 'none' || !m.restUnit ? '<input type="number" disabled placeholder="—" title="静置なし">'
+        : `<input type="number" inputmode="decimal" data-f="rest" min="0" step="any" class="${Number(m.rest) > 0 ? '' : 'need'}" value="${esc(Number(m.rest) > 0 ? m.rest : '')}" placeholder="必須">`}</td>
+      <td>${restSel(m.restUnit)}</td>
+      <td class="num"><input type="number" inputmode="decimal" data-f="shelf" min="0" step="any" value="${esc(m.shelf ?? 0)}" title="0＝期限なし"><span class="unit">日</span></td>
+      <td class="mat-cell">${users.length ? esc(users.join('、')) : '<span class="ro">—</span>'}</td>
+      <td><button class="icon-btn danger" data-del="${i}" title="${users.length ? '品番で使用中のため削除できません' : '削除'}" aria-label="削除" ${users.length ? 'disabled' : ''}>${icon('del')}</button></td></tr>`;
+    }).join('') : `<tr><td colspan="11" class="empty">材料が登録されていません。「材料を追加」から登録してください</td></tr>`;
+    document.getElementById('matCount').textContent = `${state.materials.length} 材料`;
+  }
+  // ================= マスターの行の並べ替え（v0.14.0.0） =================
+  // 音楽のプレイリストのように、行の左のつまみ（⋮⋮）をドラッグして上下に動かす。通り過ぎた行はその場で入れ替わる
+  // ・マウス・指とも、つまみを押した時点でドラッグ開始（つまみ以外の所はスクロール・入力のまま）
+  // ・離すと順番を保存。Esc（またはドラッグの取り消し）で元に戻す。キーボード：つまみにフォーカスして ↑↓
+  // ・順番は配列の並び（state.products／state.materials）。品番・材料の選択欄、凡例、材料作成計画などの並びもこの順になる
+  function rowHandle(i, code){
+    return `<td class="dragcol"><button type="button" class="drag-h" data-move="${i}" title="ドラッグで順番を入れ替え（キーボード：↑↓）" aria-label="${esc(code || '')}（${i + 1}番目）の順番を入れ替え">${icon('drag', '')}</button></td>`;
+  }
+  let rDrag = null;
+  function setupSortable(tbody, getArr){
+    tbody.addEventListener('pointerdown', e => {
+      const h = e.target.closest('.drag-h'); if (!h || rDrag || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      e.preventDefault();
+      const tr = h.closest('tr');
+      rDrag = { tbody, getArr, tr, y: e.clientY, order0: [...tbody.rows].map(r => r.dataset.i).join(',') };
+      try { h.setPointerCapture(e.pointerId); } catch(_) {}
+      tr.classList.add('row-drag'); document.body.classList.add('sorting');
+      rDrag.timer = setInterval(rTick, 30);
+    });
+    tbody.addEventListener('keydown', e => {
+      const h = e.target.closest('.drag-h'); if (!h || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+      e.preventDefault();
+      const a = getArr(), i = +h.dataset.move, j = i + (e.key === 'ArrowUp' ? -1 : 1);
+      if (j < 0 || j >= a.length) return;
+      a.splice(j, 0, a.splice(i, 1)[0]); save(); render();
+      const nh = tbody.querySelector(`.drag-h[data-move="${j}"]`); if (nh) nh.focus();
+    });
+  }
+  function rMove(){
+    const d = rDrag; if (!d) return;
+    const rows = [...d.tbody.rows], top = d.tbody.closest('table').getBoundingClientRect().top;
+    const mid = r => top + r.offsetTop + r.offsetHeight / 2;   // ほかの行の位置（表が基準。動いている途中の transform は見ない）
+    for (let n = 0; n < rows.length; n++){                    // 速く動かしたときは何行でも続けて入れ替える
+      const cur = [...d.tbody.rows], i = cur.indexOf(d.tr), prev = cur[i - 1], next = cur[i + 1];
+      if (prev && d.y < mid(prev)) rSwap(prev, () => d.tbody.insertBefore(d.tr, prev));
+      else if (next && d.y > mid(next)) rSwap(next, () => d.tbody.insertBefore(next, d.tr));
+      else break;
+    }
+  }
+  function rSwap(other, fn){                                   // 入れ替わった行を元の位置から滑らかに動かす
+    const b = other.offsetTop; fn(); const dy = b - other.offsetTop;
+    other.style.transition = 'none'; other.style.transform = `translateY(${dy}px)`;
+    void other.offsetHeight;
+    other.style.transition = 'transform .15s ease'; other.style.transform = '';
+  }
+  function rTick(){                                            // 画面の上下の端では画面をスクロール
+    const d = rDrag; if (!d) return;
+    if (d.y < 70) window.scrollBy(0, -14); else if (d.y > window.innerHeight - 70) window.scrollBy(0, 14);
+    rMove();
+  }
+  function rEnd(apply){
+    const d = rDrag; if (!d) return; rDrag = null;
+    clearInterval(d.timer);
+    d.tr.classList.remove('row-drag'); document.body.classList.remove('sorting');
+    const order = [...d.tbody.rows].map(r => r.dataset.i);
+    if (apply && order.join(',') !== d.order0) {
+      const a = d.getArr(), next = order.map(k => a[+k]);
+      a.splice(0, a.length, ...next); save();
+    }
+    render();
+  }
+  document.addEventListener('pointermove', e => { if (rDrag) { rDrag.y = e.clientY; rMove(); } });
+  document.addEventListener('pointerup', () => rEnd(true));
+  document.addEventListener('pointercancel', () => rEnd(false));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && rDrag) rEnd(false); });
+  document.addEventListener('touchmove', e => { if (rDrag) e.preventDefault(); }, { passive: false });
+  setupSortable(document.querySelector('#master tbody'), () => state.products);
+  setupSortable(document.querySelector('#materials tbody'), () => state.materials);
+
+  // ================= 材料の在庫（端数）（v0.12.0.0） =================
+  // state.stock = [{ id, matCode, place: 作成場所キー, made: 'YYYY-MM-DDTHH:MM', qty: 量（材料の単位） }]
+  function renderStock(){
+    const t = document.getElementById('stockTbl'); if (!t) return;
+    const groups = matGroups(), res = (lastMat && lastMat.byStock) || new Map(), alerts = [];
+    t.tHead.innerHTML = `<tr><th>材料</th><th>作成場所</th><th>作成日時</th><th class="num">量</th><th title="使い始め＝作成日時＋静置時間／使用期限＝使い始め＋使用期限（日）">使い始め<br>／使用期限</th><th>計画での使用</th><th class="num">使用量<br>／残り</th><th></th></tr>`;
+    t.tBodies[0].innerHTML = state.stock.length ? state.stock.map((k, i) => {
+      const m = materialByCode(k.matCode), g = groups.find(v => v.key === k.place), r = res.get(k.id), d = k.made ? new Date(k.made) : null, okD = d && !isNaN(d);
+      const rest = m ? durMin(m.rest, m.restUnit) : 0, shelf = m ? durMin(m.shelf, 'day') : 0;
+      const av = okD ? new Date(d.getTime() + rest * 6e4) : null, ex = av && shelf > 0 ? new Date(av.getTime() + shelf * 6e4) : null;
+      if (!m) alerts.push(`${i + 1}行目：材料 ${esc(k.matCode || '（未選択）')} が材料マスターにありません`);
+      if (!g) alerts.push(`${i + 1}行目：作成場所が見つかりません（ラインや作成場所の名前を変えた可能性があります）。選び直してください`);
+      const unit = m && m.unit === 'g' ? 'g' : 'kg';
+      return `<tr data-i="${i}">
+      <td><span class="pdot mdot" style="background:${m ? matColor(m) : 'transparent'}"></span><select data-sf="matCode">${m ? '' : '<option value="" selected>(材料を選択)</option>'}${state.materials.map(v => `<option value="${esc(v.code)}" ${v.code === k.matCode ? 'selected' : ''}>${esc(v.code)}　${esc(v.name)}</option>`).join('')}</select></td>
+      <td><select data-sf="place">${g ? '' : '<option value="" selected>(場所を選択)</option>'}${groups.map(v => `<option value="${esc(v.key)}" ${v.key === k.place ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></td>
+      <td><input type="datetime-local" data-sf="made" value="${esc(k.made || '')}" class="${okD ? '' : 'need'}"></td>
+      <td class="num"><input type="number" inputmode="decimal" data-sf="qty" min="0" step="any" value="${esc(k.qty ?? '')}" class="${Number(k.qty) > 0 ? '' : 'need'}" placeholder="必須"><span class="unit">${unit}</span></td>
+      <td class="when">${av ? `${fmtDT(av)}<div class="sub2">期限 ${ex ? fmtDT(ex) : 'なし'}</div>` : '—'}</td>
+      <td class="mat-cell">${r && r.k.jobs.length ? r.k.jobs.map(x => `<span class="pdot" style="background:${colorOf(x.p)}"></span>${esc(lineName(x.j.lineId))} ${esc(x.p.code)} <span class="sub2">${fmtShort(x.s)}〜</span>`).join('<br>') : '<span class="ro">使う作業なし</span>'}</td>
+      <td class="num">${r ? `使用 ${fmtQty(r.k.used, m)}` : '—'}<div class="sub2">${r ? (r.k.waste > 0 ? `<span class="wst">廃棄 ${fmtQty(r.k.waste, m)}</span>` : `残り ${fmtQty(r.k.rem > 0 ? r.k.rem : r.k.left, m)}`) : m && Number(k.qty) > 0 ? `残り ${fmtQty(Number(k.qty), m)}` : ''}</div></td>
+      <td><button class="icon-btn danger" data-sdel="${i}" title="削除" aria-label="削除">${icon('del')}</button></td></tr>`;
+    }).join('') : `<tr><td colspan="8" class="empty">在庫はありません。「在庫を追加」から登録してください</td></tr>`;
+    document.getElementById('stockCount').textContent = `${state.stock.length} 件`;
+    document.getElementById('stockAlerts').innerHTML = alerts.length ? `<div class="alertbox" role="alert">${icon('warn')}<div><h3>在庫の確認が必要です（${alerts.length} 件）</h3><ul>${alerts.map(a => `<li>${a}</li>`).join('')}</ul></div></div>` : '';
+  }
+  const stockBody = document.querySelector('#stockTbl tbody');
+  stockBody.addEventListener('change', e => {
+    const tr = e.target.closest('tr[data-i]'), f = e.target.dataset.sf; if (!tr || !f) return;
+    const k = state.stock[+tr.dataset.i]; if (!k) return;
+    const v = e.target.value;
+    if (f === 'qty') k.qty = v.trim() === '' || isNaN(parseFloat(v)) ? '' : Math.max(0, parseFloat(v));
+    else k[f] = v;
+    save(); render();
+  });
+  stockBody.addEventListener('click', e => {
+    const b = e.target.closest('[data-sdel]'); if (!b) return;
+    state.stock.splice(+b.dataset.sdel, 1); save(); render();
+  });
+  document.getElementById('addStock').addEventListener('click', () => {
+    const last = state.stock[state.stock.length - 1], now = new Date(); now.setMinutes(Math.floor(now.getMinutes() / 10) * 10, 0, 0);
+    const g = matGroups()[0];
+    state.stock.push({ id: uid('S'), matCode: last ? last.matCode : (state.materials[0] || {}).code || '', place: last ? last.place : g ? g.key : '', made: toLocalInput(now), qty: '' });
+    save(); render();
+    const inp = stockBody.querySelector('tr:last-child input[data-sf="qty"]'); if (inp) inp.focus();
+  });
+
+  const matBody = document.querySelector('#materials tbody');
+  matBody.addEventListener('input', e => {                       // 色はピッカーを動かしている間も反映（表は描き直さない）
+    if (e.target.dataset.f !== 'color') return;
+    const m = state.materials[+e.target.closest('tr[data-i]').dataset.i]; if (!m) return;
+    m.color = e.target.value; e.target.parentElement.style.background = m.color;
+    save(); renderSchedule('hour', UNITS.hour);
+  });
+  matBody.addEventListener('change', e => {
+    if (e.target.dataset.f === 'color') return;
+    const tr = e.target.closest('tr[data-i]'), f = e.target.dataset.f; if (!tr || !f) return;
+    const m = state.materials[+tr.dataset.i]; if (!m) return;
+    const v = e.target.value;
+    if (f === 'code') {
+      const nv = v.trim();
+      if (!nv || state.materials.some(x => x !== m && x.code === nv)) { e.target.value = m.code; return; }   // 空・重複は受け付けない
+      state.products.forEach(p => { if (p.matCode === m.code) p.matCode = nv; });                      // 使用中の品番も追従
+      const lp = lotPlan();                                                                             // 週間ボードの配置も追従（キー＝場所|材料コード|ロット）
+      Object.keys(lp).forEach(k => { const i = k.lastIndexOf('|'), h = k.slice(0, i);
+        if (h.endsWith('|' + m.code)) { lp[h.slice(0, h.length - m.code.length) + nv + k.slice(i)] = lp[k]; delete lp[k]; } });
+      m.code = nv;
+    } else if (f === 'lotSize') { m.lotSize = v.trim() === '' || isNaN(parseFloat(v)) ? '' : Math.max(0, parseFloat(v)); }
+    else if (f === 'rest' || f === 'shelf') m[f] = Math.max(0, parseFloat(v) || 0);
+    else if (f === 'restUnit') { m.restUnit = v; if (v === 'none') m.rest = 0; }
+    else m[f] = v;
+    save(); render();
+  });
+  matBody.addEventListener('click', async e => {
+    const b = e.target.closest('[data-del]'); if (!b || b.disabled) return;
+    const m = state.materials[+b.dataset.del]; if (!m) return;
+    const n = (state.stock || []).filter(k => k.matCode === m.code).length;
+    const ok = await askConfirm({ title: '材料を削除しますか？',
+      lines: [`「${[m.code, m.name].filter(Boolean).join('　') || '（名前なし）'}」を材料マスターから削除します。元に戻すことはできません。`],
+      warn: n ? [`在庫（端数）にこの材料の行が ${n} 件あります。削除すると、在庫のページに「材料マスターにありません」と警告が出て、計算には使われません。`] : [] });
+    if (!ok) return;
+    const k = state.materials.indexOf(m); if (k < 0) return;
+    state.materials.splice(k, 1); save(); render();
+  });
+  document.getElementById('addMat').addEventListener('click', () => {
+    let n = state.materials.length + 1, code;
+    do { code = 'M-' + String(n++).padStart(2, '0'); } while (state.materials.some(m => m.code === code));
+    state.materials.push({ code, name: '新規材料', unit: 'kg', lotSize: '', rest: 0, restUnit: 'none', shelf: 0, color: defaultMatColor(code, state.materials.length, state.products) });
+    save(); render();
+    const inp = matBody.querySelector('tr:last-child input[data-f="name"]'); if (inp) inp.select();
+  });
+  document.getElementById('exportMatCsv').addEventListener('click', () => {
+    const lines = ['材料コード,材料名,単位,1ロットの量,静置時間,静置単位,使用期限(日),色',
+      ...state.materials.map(m => [m.code, m.name, m.unit || '', m.lotSize ?? '', m.restUnit === 'none' ? 0 : (m.rest || 0), REST_UNITS[m.restUnit || 'none'], m.shelf || 0, matColor(m)].map(csvQ).join(','))];
+    downloadCsv(lines, '材料マスター.csv');
+  });
+  document.getElementById('importMatCsv').addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return;
+    const rows = await readCsvFile(f);
+    let col = { code: 0, name: 1, unit: 2, lot: 3, rest: 4, restU: 5, shelf: 6, shelfU: -1, color: 7 };
+    if (rows.length && /材料コード|材料/.test(rows[0][0] || '')) {
+      const h = rows.shift().map(v => v.trim()), find = re => h.findIndex(v => re.test(v));
+      col = { code: 0, name: find(/材料名/), unit: find(/^単位/), lot: find(/ロット/), rest: find(/^静置時間|^静置$/), restU: find(/静置単位/), shelf: find(/^使用期限|^期限$/), shelfU: find(/期限単位/), color: find(/^色/) };   // 期限単位の列は旧形式（無ければ日）
+    }
+    const at = (r, k) => (col[k] >= 0 ? (r[col[k]] || '') : '').trim();
+    const seen = new Set();
+    const mats = rows.map((r, i) => {
+      const rest = Math.max(0, parseFloat(at(r, 'rest')) || 0), ru = at(r, 'restU');
+      const restUnit = !(rest > 0) ? 'none' : ['分', 'min'].includes(ru) ? 'min' : 'hour';
+      const sv = Math.max(0, parseFloat(at(r, 'shelf')) || 0), su = at(r, 'shelfU');
+      const shelf = col.shelfU < 0 || ['日', 'day', 'd'].includes(su) ? sv : ['分', 'min'].includes(su) ? sv / 1440 : sv / 24;
+      return { code: at(r, 'code'), name: at(r, 'name'), unit: at(r, 'unit').toLowerCase() === 'g' ? 'g' : 'kg',
+        lotSize: parseFloat(at(r, 'lot')) > 0 ? parseFloat(at(r, 'lot')) : '',
+        rest: restUnit === 'none' ? 0 : rest, restUnit, shelf: +shelf.toPrecision(6),
+        // 色：CSVに無ければ同じコードの既存の材料の色、それも無ければ既定色
+        color: /^#[0-9a-f]{6}$/i.test(at(r, 'color')) ? at(r, 'color') : ((state.materials.find(x => x.code === at(r, 'code')) || {}).color || defaultMatColor(at(r, 'code'), i, state.products)) };
+    }).filter(m => m.code && !seen.has(m.code) && seen.add(m.code));
+    if (mats.length) { state.materials = mats; save(); render(); }
+    else document.getElementById('matCount').textContent = '⚠ CSVから材料を読み込めませんでした';
+    e.target.value = '';
+  });
+
+  // 確認ダイアログ（v0.14.1.0）：OK なら true。キャンセル・Esc・外側をクリックしたら false。最初のフォーカスはキャンセル（Enterで誤って消さない）
+  function askConfirm({ title, lines = [], warn = [], ok = '削除' }){
+    const d = document.getElementById('confirmDlg');
+    if (!d || typeof d.showModal !== 'function') return Promise.resolve(window.confirm([title, ...lines, ...warn].join('\n')));
+    document.getElementById('confirmTitle').textContent = title;
+    const body = document.getElementById('confirmBody'); body.innerHTML = '';
+    [...lines.map(t => [t, '']), ...warn.map(t => [t, 'warn'])].forEach(([t, c]) => { const el = document.createElement('p'); el.textContent = t; if (c) el.className = c; body.appendChild(el); });
+    document.getElementById('confirmOk').textContent = ok;
+    d.returnValue = '';
+    return new Promise(res => {
+      d.addEventListener('close', () => res(d.returnValue === 'ok'), { once: true });
+      d.showModal(); document.getElementById('confirmCancel').focus();
+    });
+  }
+  document.getElementById('confirmDlg').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close('cancel'); });   // 外側（背景）をクリック
+  function alertless(msg){ console.warn(msg); document.getElementById('prodCount').textContent = '⚠ ' + msg; }
+
+  // テーマ
+  document.getElementById('themeBtn').addEventListener('click', () => {
+    const root = document.documentElement;
+    const isDark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    root.dataset.theme = isDark ? 'light' : 'dark';
+    try { localStorage.setItem(THEME_KEY, root.dataset.theme); } catch(e) {}
+  });
+  try { const th = localStorage.getItem(THEME_KEY); if (th) document.documentElement.dataset.theme = th; } catch(e) {}
+
+  // 端末（PC／タブレット）：指で操作する端末（主な入力が指＝pointer: coarse）ならタブレット用の表示（html.touch）。
+  // 判定を外したときのため、アプリバーのボタンで「自動 → PC → タブレット」と切り替えられる（端末ごとに保存。state には入れない）
+  const DEVICE_KEY = 'product-leadtime-dashboard-v2-device';
+  const DEVICE_LABEL = { auto: '自動', pc: 'PC', tablet: 'タブレット' };
+  const coarseMq = matchMedia('(pointer: coarse)');
+  const devicePref = () => { try { const v = localStorage.getItem(DEVICE_KEY); return DEVICE_LABEL[v] ? v : 'auto'; } catch(e) { return 'auto'; } };
+  const isTouch = () => document.documentElement.classList.contains('touch');
+  function applyDevice(){
+    const pref = devicePref(), t = pref === 'tablet' || (pref === 'auto' && coarseMq.matches);
+    const was = isTouch();
+    document.documentElement.classList.toggle('touch', t);
+    document.getElementById('deviceBtn').textContent = `表示：${DEVICE_LABEL[pref]}${pref === 'auto' ? `（${t ? 'タブレット' : 'PC'}）` : ''}`;
+    return was !== t;
+  }
+  applyDevice();
+  document.getElementById('deviceBtn').addEventListener('click', () => {
+    const order = ['auto', 'pc', 'tablet'], next = order[(order.indexOf(devicePref()) + 1) % order.length];
+    try { localStorage.setItem(DEVICE_KEY, next); } catch(e) {}
+    applyDevice(); boardSel = null; render();
+  });
+  coarseMq.addEventListener && coarseMq.addEventListener('change', () => { if (applyDevice()) render(); });
+
+  // ================= ライン別スケジュール =================
+  const WD = ['日','月','火','水','木','金','土'];
+  const uid = p => p + Math.random().toString(36).slice(2, 8);
+  const pad2 = n => String(n).padStart(2, '0');
+  const toLocalInput = d => `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  const fmtDT = d => `${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]}) ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  const fmtSpan = (a, b) => a.toDateString() === b.toDateString() ? `${fmtDT(a)}〜${pad2(b.getHours())}:${pad2(b.getMinutes())}` : `${fmtDT(a)}〜${fmtDT(b)}`;
+  const fmtShort = d => `${d.getMonth()+1}/${d.getDate()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  const productByCode = c => state.products.find(p => p.code === c);
+  const lineName = id => (state.lines.find(l => l.id === id) || {}).name || '(未設定)';
+
+  // 稼働時間の制限なし：開始から所要時間ぶん連続で進める
+  const addWork = (start, minutes) => new Date(start.getTime() + minutes * 60e3);
+  // 流動メーター数は作業ごとに入力（毎回変わる値）、m/分 は製品マスターの固定値
+  const hasVal = v => v !== undefined && v !== null && v !== '';
+  function jobRate(j, p){
+    const meters = hasVal(j.meters) ? Number(j.meters) : 0;
+    const mpm    = p && hasVal(p.mpm) ? Number(p.mpm) : 0;
+    return { meters, mpm, perUnit: mpm > 0 ? meters / mpm : 0, missingM: !(meters > 0), missingR: !(mpm > 0), missing: !(meters > 0) || !(mpm > 0) };
+  }
+
+  function computeJobs(){
+    const jobs = state.schedule.map(j => {
+      const p = productByCode(j.code);
+      const rate = jobRate(j, p);
+      const min = p ? rate.perUnit : 0;
+      const tbd = !String(j.start || '').trim();             // 開始が未定（start が空）
+      const ready = !!p && min > 0;                            // 開始以外の必須項目がそろっている
+      const s0 = tbd ? null : new Date(j.start);
+      const valid = ready && !tbd && !isNaN(s0);
+      const s = s0;
+      const e = valid ? addWork(s, min) : s0;
+      const refills = [];
+      const iv = p ? refillMinutes(p) : 0;
+      if (valid && iv > 0) for (let k = 1; k * iv < min - 1e-6 && k <= 300; k++) refills.push(addWork(s, k * iv));
+      return { j, p, rate, min, s, e, valid, tbd, ready, conflicts: [], refills };
+    });
+    // 同一ラインの重複検出
+    const overlaps = [];
+    for (let a = 0; a < jobs.length; a++) for (let b = a + 1; b < jobs.length; b++){
+      const x = jobs[a], y = jobs[b];
+      if (!x.valid || !y.valid || x.j.lineId !== y.j.lineId) continue;
+      const os = new Date(Math.max(x.s, y.s)), oe = new Date(Math.min(x.e, y.e));
+      if (oe > os){ const o = { a: x, b: y, s: os, e: oe }; overlaps.push(o); x.conflicts.push(o); y.conflicts.push(o); }
+    }
+    const lineOrder = id => state.lines.findIndex(l => l.id === id);
+    // ライン順 → 開始順。開始未定の作業はラインの最後（登録順）
+    jobs.sort((x, y) => lineOrder(x.j.lineId) - lineOrder(y.j.lineId) || (x.tbd - y.tbd) || (x.tbd ? 0 : ((x.s || 0) - (y.s || 0)) || 0));
+    return { jobs, overlaps };
+  }
+
+  // ---- 材料のロット計算 ----
+  // 材料ごとに、その材料を使う有効な作業（ライン・品番をまたぐ）の消費を時間順に追い、ロットを先入れ先出しで割り当てる。
+  // 各作業は流動中に一定の速さで材料を使う（使用量 ÷ 所要時間）。ロットは「必要になる時刻ちょうどに静置が終わる」前提で
+  // 期限を決め（最も遅く作る場合＝期限が最も長くとれる）、期限が来たら残りを廃棄して次のロットに切り替える。
+  // 作成する時間帯 ＝ [最後に使う時刻 − 使用期限 − 静置時間, 最初に使う時刻 − 静置時間]
+  function computeMaterials(jobs){
+    const byJob = new Map(), plans = [], byStock = new Map();
+    const EPS = 1e-6, toMin = d => d.getTime() / 6e4, fromMin = t => new Date(t * 6e4);
+    // 材料の設定に問題がある作業（品番に材料が設定されているのに計算できない）
+    jobs.forEach(x => {
+      if (!x.valid || !x.p || !x.p.matCode) return;
+      const m = materialByCode(x.p.matCode);
+      if (!m) byJob.set(x.j.id, { err: `材料 ${x.p.matCode} が未登録` });
+      else if (!(Number(x.p.usage) > 0)) byJob.set(x.j.id, { err: '1m当たり使用量が未設定', m });
+    });
+    const groups = matGroups();
+    groups.forEach(grp => state.materials.forEach(m => {
+      const lot = Number(m.lotSize) || 0, rest = durMin(m.rest, m.restUnit), shelf = durMin(m.shelf, 'day');
+      // 作成場所（グループ）ごとに計算：同じ場所のラインの作業だけでロットを共有する
+      const segs = jobs.filter(x => x.valid && x.p && x.p.matCode === m.code && Number(x.p.usage) > 0 && placeOfLine(x.j.lineId) === grp.key).map(x => {
+        const use = x.rate.meters * Number(x.p.usage) / kgPerUnit(m);   // kg → 材料の単位
+        return { x, a: toMin(x.s), b: toMin(x.e), rate: use / x.min, use };
+      });
+      // 生産開始が未定の作業：時間が分からないので、使用量の合計からロット数だけを求める（持ち越し・期限は見ない）
+      const tsegs = jobs.filter(x => x.tbd && x.ready && x.p && x.p.matCode === m.code && Number(x.p.usage) > 0 && placeOfLine(x.j.lineId) === grp.key)
+        .map(x => ({ x, use: x.rate.meters * Number(x.p.usage) / kgPerUnit(m) }));
+      if (!segs.length && !tsegs.length) return;
+      const plan = { g: grp, m, lot, rest, shelf, lots: [], tbdLots: [], stocks: [], stockUsed: 0, total: segs.reduce((t, g) => t + g.use, 0), tbdTotal: tsegs.reduce((t, g) => t + g.use, 0), waste: 0, remain: 0 };
+      plans.push(plan);
+      segs.forEach(g => byJob.set(g.x.j.id, { m, plan, use: g.use, lots: [], stocks: [] }));
+      tsegs.forEach(g => byJob.set(g.x.j.id, { m, plan, use: g.use, lots: [], stocks: [], tbd: true }));
+      // 在庫（端数）：同じ作成場所・同じ材料。使い始め＝作成日時＋静置、期限＝使い始め＋使用期限。新しいロットより先に使う
+      plan.stocks = (state.stock || []).filter(k => k.place === grp.key && k.matCode === m.code && Number(k.qty) > 0 && k.made && !isNaN(new Date(k.made)))
+        .map(k => { const av = toMin(new Date(k.made)) + rest; return { stock: true, st: k, avail: av, exp: shelf > 0 ? av + shelf : Infinity, rem: Number(k.qty), used: 0, waste: 0, left: 0, jobs: [] }; })
+        .sort((p, q) => p.avail - q.avail);
+      plan.stocks.forEach(k => byStock.set(k.st.id, { plan, k }));
+      if (lot > 0 && tsegs.length) {
+        let remain = plan.tbdTotal, n = 0;
+        while (remain > lot * 1e-9 && n < 1000) {
+          n++; const used = Math.min(lot, remain); remain -= used;
+          plan.tbdLots.push({ no: n, tbd: true, key: `${grp.key}|${m.code}|U${n}`, used, waste: 0, left: remain <= lot * 1e-9 ? lot - used : 0, jobs: tsegs.map(g => g.x) });
+        }
+        tsegs.forEach(g => byJob.get(g.x.j.id).lots = plan.tbdLots.map(L => L.no));
+      }
+      if (!(lot > 0) || !segs.length) return;                    // ロット量が未設定なら割り当てない
+      const pts = [...new Set(segs.flatMap(g => [g.a, g.b]))].sort((p, q) => p - q);
+      let cur = null, guard = 0;
+      // ロットキーは「最初に使う作業」にひも付ける（場所|材料|@<作業ID>.<その作業から使い始めるロットの何本目か>）。
+      // 前に作業を足してもロット番号だけがずれ、週間ボードの配置はずれない
+      const anchorN = new Map(), sIdx = new Map(state.schedule.map((j, i) => [j.id, i]));
+      const anchorOf = act => act.slice().sort((p, q) => (p.a - q.a) || (sIdx.get(p.x.j.id) - sIdx.get(q.x.j.id)))[0].x.j.id;
+      const drop =() => { if (cur.rem > EPS) { cur.waste = cur.rem; plan.waste += cur.rem; } cur.rem = 0; cur = null; };
+      for (let i = 0; i < pts.length - 1; i++){
+        const a = pts[i], b = pts[i + 1];
+        const act = segs.filter(g => g.a < b - EPS && g.b > a + EPS);
+        const r = act.reduce((t, g) => t + g.rate, 0);
+        if (!(r > 0)) continue;
+        let t = a;
+        while (t < b - EPS && guard++ < 20000){
+          if (cur && cur.exp <= t + EPS) drop();               // 使用期限切れ（作業と作業の間に切れた場合も含む）
+          if (!cur){                                            // 使える在庫があれば先に使う（使えるようになった順）
+            const sk = plan.stocks.find(k => k.rem > EPS && k.avail <= t + EPS && k.exp > t + EPS);
+            if (sk) { cur = sk; if (cur.first === undefined) cur.first = t; }
+          }
+          if (!cur){
+            const aj = anchorOf(act), an = (anchorN.get(aj) || 0) + 1; anchorN.set(aj, an);
+            cur = { no: plan.lots.length + 1, key: `${grp.key}|${m.code}|@${aj}.${an}`, first: t, last: t, rem: lot, used: 0, waste: 0, exp: shelf > 0 ? t + shelf : Infinity, jobs: [] };
+            plan.lots.push(cur);
+          }
+          const tEnd = Math.min(b, t + cur.rem / r, cur.exp);
+          const amt = Math.min(cur.rem, r * (tEnd - t));
+          cur.rem -= amt; cur.used += amt; cur.last = tEnd;
+          act.forEach(g => {
+            if (!cur.jobs.includes(g.x)) cur.jobs.push(g.x);
+            const bj = byJob.get(g.x.j.id);
+            if (cur.stock) { if (!bj.stocks.includes(cur)) bj.stocks.push(cur); }
+            else if (!bj.lots.includes(cur.no)) bj.lots.push(cur.no);
+          });
+          t = tEnd;
+          if (cur.rem <= lot * 1e-9) { cur.rem = 0; cur = null; }   // 使い切り
+          else if (cur.exp <= t + EPS) drop();                  // 流動中に期限切れ
+        }
+      }
+      if (cur) { plan.remain = cur.rem; cur.left = cur.rem; }  // 最後のロットの使い残し
+      // 使い残した在庫：最後に材料を使う時刻より前に期限が切れるものは廃棄、それ以外は残り
+      const lastUse = pts[pts.length - 1];
+      plan.stocks.forEach(k => { if (k === cur || !(k.rem > EPS)) return;
+        if (k.exp <= lastUse + EPS && k.avail < lastUse) { k.waste += k.rem; plan.waste += k.rem; k.rem = 0; } else k.left = k.rem; });
+      plan.stockUsed = plan.stocks.reduce((t, k) => t + k.used, 0);
+      plan.lots.forEach(L => {
+        L.makeLatest = fromMin(L.first - rest);
+        L.makeEarliest = shelf > 0 ? fromMin(L.last - shelf - rest) : null;
+        L.firstD = fromMin(L.first); L.lastD = fromMin(L.last);
+      });
+    }));
+    return { plans, byJob, groups, byStock };
+  }
+  // ---- 材料の作成場所（ラインのまとめ方） ----
+  // ライン.place が空ならそのライン単独、同じ場所名のラインは1つの場所として材料のロットを共有する
+  const placeName = l => String(l.place || '').trim();
+  const placeKeyOf = l => placeName(l) ? 'P:' + placeName(l) : 'L:' + l.id;
+  const placeOfLine = id => { const l = state.lines.find(v => v.id === id); return l ? placeKeyOf(l) : 'L:' + id; };
+  function matGroups(){
+    const g = new Map();
+    state.lines.forEach(l => {
+      const k = placeKeyOf(l);
+      if (!g.has(k)) g.set(k, { key: k, name: placeName(l) || l.name, named: !!placeName(l), lines: [] });
+      g.get(k).lines.push(l);
+    });
+    return [...g.values()];
+  }
+  const groupLabel = g => g.named ? `${esc(g.name)}<span class="glines">（${g.lines.map(l => esc(l.name)).join('・')}）</span>` : esc(g.name);
+  const fmtDur = min => min >= 60 && min % 60 === 0 ? `${fmt(min / 60)} 時間` : min >= 60 ? `${Math.floor(min / 60)}時間${pad2(Math.round(min % 60))}分` : `${fmt(min)} 分`;
+  // 量の表示：kg の材料で 1kg 未満は g で表示
+  const fmtQty = (v, m) => m && m.unit === 'kg' && v > 0 && v < 1 ? `${fmt(v * 1000)} g` : `${fmt(v)} ${m && m.unit === 'g' ? 'g' : 'kg'}`;
+  const lotLabel = L => L.tbd ? `#未定${L.no}` : `#${L.no}`;
+  const allLots = p => [...p.lots, ...(p.tbdLots || [])];
+  const lotRange = nos => { if (!nos.length) return ''; const a = nos.slice().sort((p, q) => p - q);
+    return a.length > 1 && a[a.length - 1] - a[0] === a.length - 1 ? `#${a[0]}〜#${a[a.length - 1]}` : a.map(n => '#' + n).join('、'); };
+
+  function renderMatPlan(mat){
+    const { plans, groups } = mat;
+    const totalLots = plans.reduce((t, p) => t + allLots(p).length, 0);
+    document.getElementById('lotCount').textContent = `${totalLots} ロット`;
+    // 作成場所の設定（ラインごとに場所名。同じ名前のラインはまとめて計算）
+    const named = [...new Set(state.lines.map(placeName).filter(Boolean))];
+    document.getElementById('placeEdit').innerHTML = '<span class="lbl">材料の作成場所</span>' +
+      state.lines.map(l => `<label class="chip place"><span class="pl">${esc(l.name)}</span><input type="text" data-place="${l.id}" list="placeList" value="${esc(placeName(l))}" placeholder="単独" aria-label="${esc(l.name)} の材料の作成場所"></label>`).join('') +
+      `<datalist id="placeList">${named.map(n => `<option value="${esc(n)}">`).join('')}</datalist>`;
+    // 表示する場所の切替（すべて／場所ごと）
+    const used = groups.filter(g => plans.some(p => p.g === g));
+    if (state.matView !== 'all' && !groups.some(g => g.key === state.matView)) state.matView = 'all';
+    const view = state.matView || 'all';
+    document.getElementById('matPlaceSeg').innerHTML = [['all', 'すべて'], ...groups.map(g => [g.key, g.name])]
+      .map(([k, n]) => `<button data-mview="${esc(k)}" aria-pressed="${k === view}">${esc(n)}</button>`).join('');
+    const showG = view === 'all' ? used : groups.filter(g => g.key === view);
+    const pre = p => `${p.g.named || groups.length > 1 ? `<b>${esc(p.g.name)}</b> ／ ` : ''}`;
+    // 警告
+    const warns = [];
+    plans.filter(p => showG.includes(p.g)).forEach(p => {
+      if (!(p.lot > 0)) warns.push(`${pre(p)}<b>${esc(p.m.code)} ${esc(p.m.name)}</b>：材料マスターで「1ロットの量」を設定してください（使用量 ${fmtQty(p.total, p.m)}）`);
+      const ws = (p.stocks || []).filter(k => k.waste > 0);
+      if (ws.length) warns.push(`${pre(p)}<b>${esc(p.m.code)} ${esc(p.m.name)}</b>：使用期限までに使い切れない在庫が ${ws.length} 件（${ws.map(k => `${fmtDT(new Date(k.st.made))} 作成`).join('、')}）、廃棄 計 <b style="color:var(--critical)">${fmtQty(ws.reduce((t, k) => t + k.waste, 0), p.m)}</b>`);
+      const w = p.lots.filter(L => L.waste > 0);
+      if (w.length) warns.push(`${pre(p)}<b>${esc(p.m.code)} ${esc(p.m.name)}</b>：使用期限までに使い切れないロットが ${w.length} 件（${w.map(L => '#' + L.no).join('、')}）、廃棄 計 <b style="color:var(--critical)">${fmtQty(p.waste, p.m)}</b>`);
+    });
+    mat.byJob.forEach((v, id) => { if (v.err) { const j = state.schedule.find(s => s.id === id); const p = j && productByCode(j.code);
+      if (view !== 'all' && placeOfLine(j.lineId) !== view) return;
+      warns.push(`<b>${esc(lineName(j.lineId))}</b>：${esc(p ? p.code + ' ' + p.name : '')} の材料を計算できません（${esc(v.err)}）`); } });
+    document.getElementById('matAlerts').innerHTML = warns.length
+      ? `<div class="alertbox" role="alert">${icon('warn')}<div><h3>材料の確認が必要です（${warns.length} 件）</h3><ul>${warns.map(w => `<li>${w}</li>`).join('')}</ul></div></div>` : '';
+    // 場所ごとに：材料ごとの集計＋ロット一覧
+    const span = (a, b) => +a === +b ? fmtDT(a) : fmtSpan(a, b);
+    const section = g => {
+      const ps = plans.filter(p => p.g === g);
+      const n = ps.reduce((t, p) => t + allLots(p).length, 0);
+      const sum = ps.map(p => `<div class="mcard${p.waste > 0 || !(p.lot > 0) ? ' ng' : ''}"><b><span class="pdot mdot" style="background:${matColor(p.m)}"></span>${esc(p.m.code)} ${esc(p.m.name)}</b>` +
+        `使用量 ${fmtQty(p.total, p.m)} → <span class="big">${p.lot > 0 ? p.lots.length : '—'}</span> ロット` +
+        (p.lot > 0 ? `（1ロット ${fmtQty(p.lot, p.m)}${p.waste > 0 ? `、<span class="wst">廃棄 ${fmtQty(p.waste, p.m)}</span>` : ''}${p.remain > 0 ? `、余り ${fmtQty(p.remain, p.m)}` : ''}）` : '') +
+        (p.tbdTotal > 0 ? `<br>生産開始が未定の分：使用量 ${fmtQty(p.tbdTotal, p.m)} → <span class="big">${p.lot > 0 ? p.tbdLots.length : '—'}</span> ロット` : '') +
+        (p.stocks && p.stocks.length ? `<br>在庫から ${fmtQty(p.stockUsed, p.m)} を使用（在庫 ${p.stocks.length} 件）` : '') +
+        `<br>静置 ${p.rest ? fmtDur(p.rest) : 'なし'}／使用期限（静置後） ${p.shelf ? fmt(p.shelf / 1440) + ' 日' : 'なし'}</div>`).join('');
+      const stockRows = p => (p.stocks || []).map(k => `<tr class="stockrow${k.waste > 0 ? ' waste' : ''}">
+        <td><span class="pdot mdot" style="background:${matColor(p.m)}"></span>${esc(p.m.code)} ${esc(p.m.name)}</td>
+        <td class="num"><b>在庫</b></td>
+        <td><b>${mdw(new Date(k.st.made))}</b><div class="sub2">${fmtDT(new Date(k.st.made))} 作成</div></td>
+        <td class="when"><span class="ro">作成済み（${fmtQty(Number(k.st.qty), p.m)}）</span>${p.rest ? `<div class="sub2">静置 ${fmtDur(p.rest)} → ${fmtDT(fromMinD(k.avail))} から使用</div>` : ''}</td>
+        <td class="when">${k.used > 0 ? fmtSpan(fromMinD(k.first), fromMinD(k.last)) : '<span class="ro">使用なし</span>'}</td>
+        <td class="mat-cell">${k.jobs.map(x => `<span class="pdot" style="background:${colorOf(x.p)}"></span>${esc(lineName(x.j.lineId))} ${esc(x.p.code)} <span class="sub2">${fmtShort(x.s)}〜</span>`).join('<br>') || '—'}</td>
+        <td class="num">${fmtQty(k.used, p.m)}</td>
+        <td class="num">${k.waste > 0 ? `<span class="wst">廃棄 ${fmtQty(k.waste, p.m)}</span><div class="sub2">期限 ${fmtDT(fromMinD(k.exp))}</div>` : k.left > 0 ? `余り ${fmtQty(k.left, p.m)}` : '—'}</td></tr>`);
+      const rows = ps.flatMap(p => stockRows(p).concat(p.lots.map(L => `<tr class="${L.waste > 0 ? 'waste' : ''}">
+        <td><span class="pdot mdot" style="background:${matColor(p.m)}"></span>${esc(p.m.code)} ${esc(p.m.name)}</td>
+        <td class="num"><b>#${L.no}</b></td>
+        <td>${boardDayCell(L, p)}</td>
+        <td class="when mk">${L.makeEarliest ? span(L.makeEarliest, L.makeLatest) : `${fmtDT(L.makeLatest)} までに`}${p.rest ? `<div class="sub2">静置 ${fmtDur(p.rest)} → ${fmtDT(L.firstD)} から使用</div>` : ''}</td>
+        <td class="when">${fmtSpan(L.firstD, L.lastD)}</td>
+        <td class="mat-cell">${L.jobs.map(x => `<span class="pdot" style="background:${colorOf(x.p)}"></span>${esc(lineName(x.j.lineId))} ${esc(x.p.code)} <span class="sub2">${fmtShort(x.s)}〜</span>`).join('<br>')}</td>
+        <td class="num">${fmtQty(L.used, p.m)}</td>
+        <td class="num">${L.waste > 0 ? `<span class="wst">廃棄 ${fmtQty(L.waste, p.m)}</span><div class="sub2">期限 ${fmtDT(fmtExp(L, p))}</div>` : L.left > 0 ? `余り ${fmtQty(L.left, p.m)}` : '—'}</td></tr>`).concat((p.tbdLots || []).map(L => `<tr class="tbdlot">
+        <td><span class="pdot mdot" style="background:${matColor(p.m)}"></span>${esc(p.m.code)} ${esc(p.m.name)}</td>
+        <td class="num"><b>${lotLabel(L)}</b></td>
+        <td>${boardDayCell(L, p)}</td>
+        <td class="when"><span class="ro">生産開始が未定</span></td>
+        <td class="when"><span class="ro">生産開始が未定</span></td>
+        <td class="mat-cell">${L.jobs.map(x => `<span class="pdot" style="background:${colorOf(x.p)}"></span>${esc(lineName(x.j.lineId))} ${esc(x.p.code)} <span class="sub2">開始未定</span>`).join('<br>')}</td>
+        <td class="num">${fmtQty(L.used, p.m)}</td>
+        <td class="num">${L.left > 0 ? `余り ${fmtQty(L.left, p.m)}` : '—'}</td></tr>`))));
+      return `<div class="mgroup"><div class="mg-head"><h3>${groupLabel(g)}</h3><span class="count">${n} ロット</span></div>` +
+        (ps.length ? `<div class="msum">${sum}</div>${rows.length ? `<div class="tablewrap"><table class="mplan"><thead><tr><th>材料</th><th class="num">ロット</th><th title="週間ボードで置いた作成日">作成日<br>(ボード)</th><th title="この時間帯に作成を終える">作成する時間帯</th><th>使用する時間帯</th><th>使用する作業</th><th class="num">使用量</th><th class="num">廃棄／余り</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>` : ''}`
+          : '<div class="empty mg-empty">この場所で材料を使う作業はありません</div>') + '</div>';
+    };
+    renderBoard(plans.filter(p => showG.includes(p.g)), groups, view, plans);
+    document.getElementById('matGroups').innerHTML = showG.length ? showG.map(section).join('')
+      : `<div class="empty">${state.materials.length ? '材料を使う作業がありません（製品マスターで品番に材料と1m当たり使用量を設定してください）' : '材料マスターに材料を登録し、製品マスターで品番に割り当ててください'}</div>`;
+  }
+  const fromMinD = t => new Date(t * 6e4);
+  // 最も遅く作った場合の期限（＝最初に使う時刻＋使用期限）
+  const fmtExp = (L, p) => new Date(L.firstD.getTime() + p.shelf * 6e4);
+
+  // ================= 週間ボード（材料の作成日） =================
+  // state.lotPlan = { <ロットキー>: { day: 'YYYY-MM-DD', half: 'day'|'am'|'pm', order: 数値 } }。ロットキー＝場所キー|材料コード|@<最初に使う作業ID>.<その作業から使い始める何本目か>（開始未定は U<番号>）
+  // state.halfLines = { <ラインID>: true }：午前／午後に分けて置くライン。ロットを使うラインのどれかが ON なら、そのロットは午前／午後に置く
+  // 置き場所（枠）は 'day'（終日）／'am'（午前）／'pm'（午後）。ラインの設定を変えたときは、表示のときに合う枠へ読み替える（午前/午後→終日、終日→午前）
+  const SLOTS = { day: '終日', am: '昼', pm: '夜' };   // 内部の値は day/am/pm のまま（保存データと互換）。時刻は持たず日付だけで扱う
+  // 作成日（ボードで置いた日）から分かること：使用期限の日付＝作成日＋静置時間＋使用期限。開始が決まっているロットは、作成日が「作成する時間帯」の日付から外れたらエラー
+  const lotExpiry = (L, p) => { const d = lotDay(L); if (!d || !(p.shelf > 0)) return null; return new Date(new Date(d + 'T00:00').getTime() + (p.rest + p.shelf) * 6e4); };
+  function lotErr(L, p){
+    const d = lotDay(L); if (!d || L.tbd) return null;
+    const latest = ymd(L.makeLatest), earliest = L.makeEarliest ? ymd(L.makeEarliest) : null;
+    if (d > latest) return { kind: 'late', msg: `${mdw(new Date(d + 'T00:00'))}に作成では遅すぎます。使い始め ${fmtDT(L.firstD)} に間に合わせるには ${mdw(L.makeLatest)} までに作成${p.rest ? `（静置 ${fmtDur(p.rest)}）` : ''}` };
+    if (earliest && d < earliest) return { kind: 'early', msg: `${mdw(new Date(d + 'T00:00'))}に作成では早すぎます。使用期限（${mdw(lotExpiry(L, p))}）が最後の使用 ${fmtDT(L.lastD)} より前に切れます。${mdw(L.makeEarliest)} 以降に作成` };
+    return null;
+  }
+  // ロット一覧の「作成日（ボード）」欄
+  const boardDayCell = (L, p) => { const d = lotDay(L); if (!d) return '<span class="ro">未配置</span>';
+    const e = lotErr(L, p), ex = lotExpiry(L, p);
+    return `<b${e ? ' class="wst"' : ''}>${e ? '⚠ ' : ''}${mdw(new Date(d + 'T00:00'))}${lotSlot(L) !== 'day' ? ' ' + SLOTS[lotSlot(L)] : ''}</b>` +
+      `<div class="sub2">${ex ? `期限 ${mdw(ex)}` : '期限なし'}${e ? `／${e.kind === 'late' ? '遅すぎ' : '早すぎ'}` : ''}</div>`; };
+  const lotPlan = () => (state.lotPlan = state.lotPlan || {});
+  const halfLines = () => (state.halfLines = state.halfLines || {});
+  const lotLines = L => [...new Set(L.jobs.map(x => x.j.lineId))];
+  const lotSplit = L => lotLines(L).some(id => halfLines()[id]);
+  const fitSlot = (L, h) => lotSplit(L) ? (h === 'pm' ? 'pm' : 'am') : 'day';
+  const lotDay = L => { const v = lotPlan()[L.key]; return v && v.day ? v.day : ''; };
+  const lotSlot = L => { const v = lotPlan()[L.key]; return fitSlot(L, v && v.half); };
+  const mondayOf = d => { const r = new Date(d); r.setHours(0, 0, 0, 0); r.setDate(r.getDate() - ((r.getDay() + 6) % 7)); return r; };
+  let boardSel = null;          // クリックで選んだカード（ドラッグできない環境用）
+  let boardLots = [];           // 表示中の場所のロット（{ p, L }）
+  let lotByKey = new Map();     // すべてのロット（キー → ロット）
+  // 配置と計算したロットの照合（材料を計算するたびに呼ぶ）
+  // ・旧形式（ロット番号のキー、lotKeyVer 1）は、保存時と同じスケジュールで番号を新しいキーに読み替える（1回だけ）
+  // ・対応するロットが無くなった配置は外して state.lotLost に記録し、週間ボードで知らせる（ロット量が未設定の材料は、設定し直すまで残す）
+  // ・配置ごとに表示用の説明（lab）を最新にしておく（外したときの知らせに使う）
+  const lotDesc = (L, p) => `${p.m.name || p.m.code} ${lotLabel(L)}（${L.tbd ? L.jobs.map(x => lineName(x.j.lineId) + ' ' + x.p.code).join('、') + '・開始未定' :
+    L.jobs.map(x => `${lineName(x.j.lineId)} ${x.p.code} ${fmtShort(x.s)}〜`).join('、')}）`;
+  function syncLotPlan(plans){
+    const lp = lotPlan(), byKey = new Map(plans.flatMap(p => allLots(p).map(L => [L.key, { L, p }])));
+    let changed = false;
+    if (state.lotKeyVer !== 2) {
+      const old = new Map(plans.flatMap(p => p.lots.map(L => [`${p.g.key}|${p.m.code}|${L.no}`, L.key])));
+      Object.keys(lp).forEach(k => {
+        if (/\|\d+$/.test(k)) { const nk = old.get(k); if (nk && !lp[nk]) lp[nk] = lp[k]; delete lp[k]; }
+      });
+      state.lotKeyVer = 2; changed = true;
+    }
+    const lotOk = new Set(state.materials.filter(m => Number(m.lotSize) > 0).map(m => m.code));
+    const matOfKey = k => { const h = k.slice(0, k.lastIndexOf('|')); return h.slice(h.lastIndexOf('|') + 1); };
+    Object.keys(lp).forEach(k => {
+      const o = byKey.get(k), v = lp[k];
+      if (o) { const lab = lotDesc(o.L, o.p); if (v.lab !== lab) { v.lab = lab; changed = true; } return; }
+      const mc = matOfKey(k);
+      if (state.materials.some(m => m.code === mc) && !lotOk.has(mc)) return;   // ロット量が未設定（入力し直し中など）
+      (state.lotLost = state.lotLost || []).push({ lab: v.lab || mc, day: v.day, half: v.half || 'day' });
+      delete lp[k]; changed = true;
+    });
+    if (changed) save();
+  }
+  function renderBoard(plans, groups, view, allPlans){
+    const all = plans.flatMap(p => allLots(p).map(L => ({ p, L })));
+    boardLots = all;
+    lotByKey = new Map((allPlans || plans).flatMap(p => allLots(p).map(L => [L.key, L])));
+    // 場所の切替（材料作成計画と同じ設定を使う）
+    document.getElementById('boardPlaceSeg').innerHTML = groups.length > 1 ? [['all', 'すべて'], ...groups.map(g => [g.key, g.name])]
+      .map(([k, n]) => `<button data-mview="${esc(k)}" aria-pressed="${k === view}">${esc(n)}</button>`).join('') : '';
+    document.getElementById('boardPlaceSeg').style.display = groups.length > 1 ? '' : 'none';
+    // 午前／午後で分けるライン（ラインごとに ON/OFF）
+    const hl = halfLines();
+    document.getElementById('halfLines').innerHTML = '<span class="lbl">昼／夜で分けるライン</span>' +
+      state.lines.map(l => `<button class="chip ltog" data-hline="${l.id}" aria-pressed="${!!hl[l.id]}" title="${hl[l.id] ? 'ON：このラインのロットは昼／夜に分けて置く（クリックでOFF）' : 'OFF：このラインのロットは終日の枠に置く（クリックでON）'}">${hl[l.id] ? icon('ok') : ''}${esc(l.name)}<span class="ltog-st">${hl[l.id] ? '昼／夜' : '終日'}</span></button>`).join('');
+    // 表示する週（未設定なら、いちばん早く作るロットの週）
+    let mon;
+    if (state.boardWeek) mon = new Date(state.boardWeek + 'T00:00');
+    else { const first = all.filter(o => !o.L.tbd).sort((a, b) => a.L.makeLatest - b.L.makeLatest)[0]; mon = mondayOf(first ? first.L.makeLatest : new Date()); }
+    const days = [0, 1, 2, 3, 4, 5].map(i => addDays(mon, i));
+    document.getElementById('boardRange').textContent = `${mon.getFullYear()}/${mdw(days[0])} 〜 ${mdw(days[5])}`;
+    const card = ({ p, L }) => { const e = lotErr(L, p), ex = lotExpiry(L, p), placed = !!lotDay(L);
+      return `<div class="lotcard${L.waste > 0 ? ' waste' : ''}${e ? ' err' : ''}${L.tbd ? ' tbd' : ''}${boardSel === L.key ? ' sel' : ''}" data-lot="${esc(L.key)}" tabindex="0" style="background:${matColor(p.m)};color:${inkFor(matColor(p.m))}"
+        title="${esc(`${p.g.name}　${p.m.code} ${p.m.name} ${lotLabel(L)}\n` + (L.tbd ? `生産開始が未定の作業の分（${L.jobs.map(x => lineName(x.j.lineId) + ' ' + x.p.code).join('、')}）` :
+          `作成する時間帯：${L.makeEarliest ? fmtSpan(L.makeEarliest, L.makeLatest) : fmtDT(L.makeLatest) + ' までに'}\n使用：${fmtSpan(L.firstD, L.lastD)}（${L.jobs.map(x => lineName(x.j.lineId) + ' ' + x.p.code).join('、')}）`) +
+          `\n使用量：${fmtQty(L.used, p.m)}` + (placed ? `\n使用期限：${ex ? mdw(ex) : 'なし'}（作成日＋静置＋使用期限）` : '') + (e ? `\n⚠ ${e.msg}` : ''))}">
+        <div class="lc-head"><b>${e || L.waste > 0 ? '⚠ ' : ''}${esc(p.m.name || p.m.code)}</b><span class="lc-no">${lotLabel(L)}</span></div>
+        <div class="lc-row"><span class="lc-k">作成</span><span class="lc-v">${L.tbd ? '開始が未定' : `〜${fmtShort(L.makeLatest)}`}</span></div>${placed ? `<div class="lc-row"><span class="lc-k">期限</span><span class="lc-v">${ex ? mdw(ex) : 'なし'}</span></div>` : ''}${e ? `<span class="lc-err">${e.kind === 'late' ? '作成日が遅すぎます' : '作成日が早すぎます'}</span>` : ''}</div>`; };   // ライン名・作成場所はカードに出さない（詳細のツールチップには出す。v0.14.1.1）
+    const mats = [...new Map(all.map(o => [o.p.m.code, o.p.m])).values()];
+    document.getElementById('boardLegend').innerHTML = mats.map(m => `<span><i style="background:${matColor(m)}"></i>${esc(m.code)} ${esc(m.name)}</span>`).join('') +
+      (all.some(o => o.L.waste > 0) ? '<span><i style="background:transparent;box-shadow:inset 0 0 0 2px var(--critical)"></i>⚠ 廃棄が出るロット</span>' : '');
+    const inSlot = (d, h) => all.filter(o => lotDay(o.L) === d && lotSlot(o.L) === h).sort((a, b) => lotPlan()[a.L.key].order - lotPlan()[b.L.key].order);
+    const today = ymd(new Date());
+    // 行：分けないラインがあれば「終日」、分けるラインがあれば「午前」「午後」。午前/午後が無いときは今までどおり1段（行見出しなし）
+    // 表示中のロットに必要な段だけ出す：すべて午前/午後のロットなら午前・午後だけ、すべて終日のロットなら終日だけ、混ざれば両方。
+    // ロットが無いときは、表示中の場所のラインの設定から決める
+    const viewLines = view === 'all' ? state.lines : ((groups.find(g => g.key === view) || {}).lines || state.lines);
+    const needSplit = all.length ? all.some(o => lotSplit(o.L)) : viewLines.some(l => hl[l.id]);
+    const needDay = all.length ? all.some(o => !lotSplit(o.L)) : viewLines.some(l => !hl[l.id]);
+    const rows = [...(needDay || !needSplit ? ['day'] : []), ...(needSplit ? ['am', 'pm'] : [])];
+    const labeled = needSplit;
+    const bd = document.getElementById('board');
+    bd.classList.toggle('split', needSplit);
+    bd.style.gridTemplateColumns = `${labeled ? '48px ' : ''}repeat(6, minmax(130px, 1fr))`;
+    let html = (labeled ? '<div class="bcorner"></div>' : '') + days.map((d, i) => {
+      const k = ymd(d), n = all.filter(o => lotDay(o.L) === k).length;
+      return `<div class="bhead${k === today ? ' today' : ''}${!labeled && i === 0 ? ' first' : ''}">${WD[d.getDay()]}<span>${d.getMonth() + 1}/${d.getDate()}</span>${n ? `<em>${n}</em>` : ''}</div>`;
+    }).join('');
+    rows.forEach((h, r) => {
+      if (labeled) html += `<div class="bhalf ${h}${r ? ' sep' : ''}">${SLOTS[h]}</div>`;
+      html += days.map((d, i) => { const k = ymd(d);
+        return `<div class="dropzone bday ${h}${r ? ' sep' : ''}${k === today ? ' today' : ''}${!labeled && i === 0 ? ' first' : ''}" data-day="${k}" data-half="${h}" aria-label="${mdw(d)} ${SLOTS[h]}">${inSlot(k, h).map(card).join('')}</div>`; }).join('');
+    });
+    bd.innerHTML = html;
+    const tray = all.filter(o => !lotDay(o.L)).sort((a, b) => (a.L.tbd - b.L.tbd) || (a.L.tbd ? 0 : a.L.makeLatest - b.L.makeLatest));
+    // 作成する時間帯から外れているカード（表示中の場所・すべての週）
+    const errs = all.map(o => ({ o, e: lotErr(o.L, o.p) })).filter(v => v.e);
+    const lost = state.lotLost || [];
+    document.getElementById('boardAlerts').innerHTML = (lost.length
+      ? `<div class="alertbox" role="alert">${icon('warn')}<div><h3>スケジュールの変更で対応するロットが無くなったため、週間ボードから外した配置が ${lost.length} 件あります</h3><ul>` +
+        lost.map(v => `<li><b>${esc(v.lab)}</b>：${v.day ? `${mdw(new Date(v.day + 'T00:00'))}${v.half !== 'day' ? ' ' + SLOTS[v.half] : ''}` : ''}に置いていました</li>`).join('') +
+        `</ul><button class="btn tonal sm" id="boardLostClear">${icon('ok')}確認した（この知らせを消す）</button></div></div>` : '') +
+      (errs.length
+      ? `<div class="alertbox" role="alert">${icon('warn')}<div><h3>作成する時間帯から外れているカードが ${errs.length} 件あります</h3><ul>` +
+        errs.map(({ o, e }) => `<li><b>${esc(o.p.m.name || o.p.m.code)} ${lotLabel(o.L)}</b>（${lotLines(o.L).map(id => esc(lineName(id))).join('・')}）：${e.msg}</li>`).join('') + '</ul></div></div>' : '');
+    document.getElementById('tray').innerHTML = tray.length ? tray.map(card).join('') : `<span class="tray-empty">${all.length ? 'すべて配置済みです' : '表示する場所にロットがありません'}</span>`;
+    const weekKeys = days.map(ymd), placed = all.filter(o => lotDay(o.L)), other = placed.filter(o => !weekKeys.includes(lotDay(o.L))).length;
+    document.getElementById('trayCount').textContent = `${tray.length} ロット`;
+    // タブレット：カードをタップで選んだとき、マウスを乗せたときの説明（title）を上に表示する
+    const selO = isTouch() && boardSel ? all.find(o => o.L.key === boardSel) : null, selC = selO && document.getElementById('matBoardCard').querySelector(`.lotcard[data-lot="${CSS.escape(boardSel)}"]`);
+    document.getElementById('boardSelInfo').innerHTML = selC ? `<div class="infobox">${icon('today')}<div>${esc(selC.title).replace(/\n/g, '<br>')}<br><span class="sub2">置きたい日の枠（または置き場）をタップすると移せます。カードを長押しして指でドラッグもできます。</span></div></div>` : '';
+    document.getElementById('boardCount').textContent = `配置 ${placed.length} ／ ${all.length} ロット${other ? `（ほかの週に ${other}）` : ''}`;
+  }
+  // ロットを日・枠（day が空文字＝置き場）の idx 番目に移す。枠はロットのラインの設定に合わせて読み替える
+  function moveLot(key, day, half, idx){
+    const lp = lotPlan(), L = lotByKey.get(key);
+    delete lp[key];
+    if (day) {
+      const slot = L ? fitSlot(L, half) : (half || 'day');
+      const slotOfKey = k => { const o = lotByKey.get(k); return o ? lotSlot(o) : (lp[k].half || 'day'); };
+      const list = Object.keys(lp).filter(k => lp[k].day === day && slotOfKey(k) === slot).sort((a, b) => lp[a].order - lp[b].order);
+      list.splice(Math.max(0, Math.min(idx ?? list.length, list.length)), 0, key);
+      list.forEach((k, i) => lp[k] = { day, half: slot, order: i });
+    }
+    boardSel = null; save(); render();
+  }
+  // ドロップ位置（マウスのY）から、その枠の中の何番目に入れるかを求める
+  const dropIndex = (zone, y, key) => [...zone.querySelectorAll('.lotcard')].filter(c => c.dataset.lot !== key)
+    .findIndex(c => { const r = c.getBoundingClientRect(); return y < r.top + r.height / 2; });
+  const boardCard = document.getElementById('matBoardCard');
+  // カードを持ち上げる（ガントと同じ見た目。v0.14.0.2）：元のカードは薄く残し、写し（影付き・少し傾き）が指・カーソルに付いて動く
+  const bLift = (c, x, y) => {
+    const r = c.getBoundingClientRect(), g = c.cloneNode(true);
+    g.classList.remove('dragging', 'g-press', 'sel'); g.classList.add('lotghost', 'jghost');
+    g.style.width = r.width + 'px'; g.style.left = r.left + 'px'; g.style.top = r.top + 'px';
+    g.style.setProperty('--gx', (x - r.left) + 'px'); g.style.setProperty('--gy', (y - r.top) + 'px');
+    document.body.appendChild(g); c.classList.remove('g-press'); c.classList.add('dragging'); document.body.classList.add('g-grabbing');
+    return { ghost: g, dx: x - r.left, dy: y - r.top };
+  };
+  const bZone = (x, y) => { const el = document.elementFromPoint(x, y); return el && boardCard.contains(el) ? el.closest('.dropzone') : null; };
+  const bOver = z => { boardCard.querySelectorAll('.over').forEach(el => el !== z && el.classList.remove('over')); if (z) z.classList.add('over'); };
+  // マウス：押すと枠と「握った手」のカーソル、4px動かすと持ち上げてドラッグ。離した枠に置く（Escで取り消し）
+  let mDrag = null, bClickBlock = 0;
+  const mEnd = () => { const d = mDrag; if (!d) return null; mDrag = null; if (d.ghost) d.ghost.remove();
+    d.c.classList.remove('g-press'); document.body.classList.remove('g-grabbing');
+    boardCard.querySelectorAll('.dragging,.over').forEach(el => el.classList.remove('dragging', 'over')); return d; };
+  boardCard.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || e.button !== 0 || mDrag) return;
+    const c = e.target.closest('.lotcard'); if (!c) return;
+    e.preventDefault();                                        // 文字の選択を始めない
+    c.classList.add('g-press'); document.body.classList.add('g-grabbing');
+    mDrag = { c, key: c.dataset.lot, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, on: false };
+  });
+  document.addEventListener('pointermove', e => {
+    const d = mDrag; if (!d) return;
+    d.x = e.clientX; d.y = e.clientY;
+    if (!d.on) { if (Math.hypot(d.x - d.x0, d.y - d.y0) <= 4) return; Object.assign(d, bLift(d.c, d.x0, d.y0), { on: true }); }
+    d.ghost.style.left = (d.x - d.dx) + 'px'; d.ghost.style.top = (d.y - d.dy) + 'px';
+    bOver(bZone(d.x, d.y));
+    if (d.y < 50) window.scrollBy(0, -14); else if (d.y > window.innerHeight - 50) window.scrollBy(0, 14);   // 画面の上下の端ではスクロール
+  });
+  document.addEventListener('pointerup', () => {
+    const d = mEnd(); if (!d || !d.on) return;
+    bClickBlock = Date.now();                                  // ドラッグの後のクリック（選ぶ）を起こさない
+    const z = bZone(d.x, d.y);
+    if (z) { const i = dropIndex(z, d.y, d.key); moveLot(d.key, z.dataset.day, z.dataset.half, i < 0 ? undefined : i); }
+  });
+  document.addEventListener('pointercancel', e => { if (e.pointerType === 'mouse') mEnd(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && mDrag) { const d = mEnd(); if (d && d.on) bClickBlock = Date.now(); } });
+  boardCard.addEventListener('click', e => { if (Date.now() - bClickBlock < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
+  boardCard.addEventListener('click', e => {
+    const nav = e.target.closest('[data-bnav]');
+    if (nav) {
+      const n = +nav.dataset.bnav;
+      const base = n === 0 ? new Date() : (state.boardWeek ? new Date(state.boardWeek + 'T00:00') : mondayOf(boardLots.some(o => !o.L.tbd) ? new Date(Math.min(...boardLots.filter(o => !o.L.tbd).map(o => o.L.makeLatest))) : new Date()));
+      state.boardWeek = ymd(mondayOf(n === 0 ? base : addDays(base, 7 * n))); save(); render(); return;
+    }
+    const mv = e.target.closest('[data-mview]'); if (mv) { state.matView = mv.dataset.mview; boardSel = null; save(); render(); return; }
+    const hb = e.target.closest('[data-hline]');
+    if (hb) { const hl = halfLines(); if (hl[hb.dataset.hline]) delete hl[hb.dataset.hline]; else hl[hb.dataset.hline] = true; boardSel = null; save(); render(); return; }
+    if (e.target.closest('#boardLostClear')) { state.lotLost = []; save(); render(); return; }
+    if (e.target.closest('#boardReset')) { const lp = lotPlan(); boardLots.forEach(o => delete lp[o.L.key]); boardSel = null; save(); render(); return; }
+    const c = e.target.closest('.lotcard');
+    if (c) {                                                   // カードを選ぶ／選び直す／選択を外す
+      if (boardSel && boardSel !== c.dataset.lot) { const z = c.closest('.dropzone'); const i = [...z.querySelectorAll('.lotcard')].filter(x => x.dataset.lot !== boardSel).indexOf(c); if (z.dataset.day) { moveLot(boardSel, z.dataset.day, z.dataset.half, i); return; } }
+      boardSel = boardSel === c.dataset.lot ? null : c.dataset.lot; render(); return;
+    }
+    const z = e.target.closest('.dropzone');
+    if (z && boardSel) moveLot(boardSel, z.dataset.day, z.dataset.half);   // 選んだカードを枠の最後へ
+  });
+  // タブレット：カードを長押し（0.3秒）して指でドラッグ。長押しの前に指が動いたら、ふつうのスクロールにする
+  let tDrag = null;
+  const tEnd = () => { if (!tDrag) return; clearTimeout(tDrag.timer); if (tDrag.ghost) tDrag.ghost.remove(); document.body.classList.remove('g-grabbing');
+    boardCard.querySelectorAll('.dragging,.over').forEach(el => el.classList.remove('dragging', 'over')); tDrag = null; };
+  const tZone = bZone;
+  boardCard.addEventListener('touchstart', e => {
+    const c = e.target.closest('.lotcard'); if (!c || e.touches.length > 1 || !isTouch()) return;
+    const t = e.touches[0];
+    tDrag = { c, key: c.dataset.lot, x: t.clientX, y: t.clientY, on: false, timer: setTimeout(() => {
+      if (!tDrag) return;
+      Object.assign(tDrag, bLift(c, tDrag.x, tDrag.y), { on: true });
+      if (navigator.vibrate) try { navigator.vibrate(15); } catch(_) {}
+    }, 300) };
+  }, { passive: true });
+  boardCard.addEventListener('touchmove', e => {
+    if (!tDrag) return;
+    const t = e.touches[0];
+    if (!tDrag.on) { if (Math.hypot(t.clientX - tDrag.x, t.clientY - tDrag.y) > 8) tEnd(); return; }
+    e.preventDefault();                                          // ドラッグ中は画面をスクロールしない
+    tDrag.x = t.clientX; tDrag.y = t.clientY;
+    tDrag.ghost.style.left = (t.clientX - tDrag.dx) + 'px'; tDrag.ghost.style.top = (t.clientY - tDrag.dy) + 'px';
+    const z = tZone(t.clientX, t.clientY);
+    boardCard.querySelectorAll('.over').forEach(el => el !== z && el.classList.remove('over')); if (z) z.classList.add('over');
+    if (t.clientY < 70) window.scrollBy(0, -14); else if (t.clientY > window.innerHeight - 70) window.scrollBy(0, 14);   // 端に近づいたらスクロール
+  }, { passive: false });
+  boardCard.addEventListener('touchend', e => {
+    if (!tDrag) return;
+    if (!tDrag.on) { tEnd(); return; }                           // 長押しの前に離した＝タップ（クリックで選ぶ）
+    e.preventDefault();                                          // ドラッグの後にクリック（選ぶ）を起こさない
+    const { key, x, y } = tDrag, z = tZone(x, y);
+    tEnd();
+    if (z) { const i = dropIndex(z, y, key); moveLot(key, z.dataset.day, z.dataset.half, i < 0 ? undefined : i); }
+  });
+  boardCard.addEventListener('touchcancel', tEnd);
+  boardCard.addEventListener('contextmenu', e => { if (isTouch() && e.target.closest('.lotcard')) e.preventDefault(); });   // 長押しのメニューを出さない
+  boardCard.addEventListener('keydown', e => {
+    const c = e.target.closest('.lotcard'); if (!c) return;
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); c.click(); }
+    if (e.key === 'Escape') { boardSel = null; render(); }
+  });
+
+  function renderSchedule(unit, U){
+    // ライン編集
+    const used = new Set(state.schedule.map(j => j.lineId));
+    document.getElementById('linesEdit').innerHTML = '<span class="lbl">ライン</span>' +
+      state.lines.map(l => `<span class="chip"><svg class="dot" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg><input type="text" data-line="${l.id}" value="${esc(l.name)}" aria-label="ライン名"><button data-delline="${l.id}" ${used.has(l.id) || state.lines.length <= 1 ? 'disabled' : ''} title="${used.has(l.id) ? '作業が割り当てられているため削除できません' : 'ラインを削除'}" aria-label="ラインを削除">${icon('close')}</button></span>`).join('') +
+      `<button class="chip add" id="addLine">${icon('add')}ライン追加</button>`;
+
+    const { jobs, overlaps } = computeJobs();
+
+    // アラート
+    const al = document.getElementById('alerts');
+    if (overlaps.length){
+      al.innerHTML = `<div class="alertbox" role="alert">${icon('warn')}<div><h3>時間帯の重複が ${overlaps.length} 件あります</h3><ul>` +
+        overlaps.map(o => `<li><b>${esc(lineName(o.a.j.lineId))}</b>：${esc(o.a.p.code)} ${esc(o.a.p.name)} と ${esc(o.b.p.code)} ${esc(o.b.p.name)} が <b style="color:var(--critical)">${fmtSpan(o.s, o.e)}</b> で重複（${fmt((o.e - o.s) / 3600e3)} 時間）</li>`).join('') + '</ul></div></div>';
+    } else al.innerHTML = state.schedule.length ? `<div class="okbox">${icon('ok')}<div><b>重複なし</b>　すべてのラインで作業の時間帯は重なっていません</div></div>` : '';
+    const tbdN = jobs.filter(x => x.tbd).length;
+    if (tbdN) al.innerHTML += `<div class="infobox">${icon('today')}<div>開始が<b>未定</b>の作業が ${tbdN} 件あります（${[...new Set(jobs.filter(x => x.tbd).map(x => lineName(x.j.lineId)))].map(esc).join('、')}）。ガント・重複には含めません（材料作成計画では「#未定」のロットとして数えます）。</div></div>`;
+
+    const usedCodes = [...new Set(state.schedule.map(j => j.code))];
+    document.getElementById('prodLegend').innerHTML = state.products.filter(p => usedCodes.includes(p.code))
+      .map(p => `<span><i style="background:${colorOf(p)}"></i>${esc(p.code)}</span>`).join('');
+    const mat = computeMaterials(jobs);
+    syncLotPlan(mat.plans);
+    lastMat = mat;
+    renderGantt(jobs, overlaps);
+    renderMatPlan(mat);
+    renderHome();
+    const matCell = x => {
+      const v = mat.byJob.get(x.j.id);
+      if (x.tbd && v && !v.err) return `<span class="pdot mdot" style="background:${matColor(v.m)}"></span><b>${esc(v.m.name || v.m.code)}</b> ${fmtQty(v.use, v.m)}<br>` +
+        (v.plan.lot > 0 ? `<span class="sub2">開始未定ロット ${v.lots.map(n => '#未定' + n).join('、')}</span>` : '<span class="sub2" style="color:var(--critical)">ロット量未設定</span>');
+      if (!x.valid) return '—';
+      if (!v) return '<span class="ro">—</span>';
+      if (v.err) return `<span class="sub2" style="color:var(--critical)">${esc(v.err)}</span>`;
+      return `<span class="pdot mdot" style="background:${matColor(v.m)}"></span><b>${esc(v.m.name || v.m.code)}</b> ${fmtQty(v.use, v.m)}<br>` +
+        (v.plan.lot > 0 ? `<span class="sub2">${[v.stocks && v.stocks.length ? '在庫' : '', v.lots.length ? 'ロット ' + lotRange(v.lots) : ''].filter(Boolean).join('＋')}</span>` : '<span class="sub2" style="color:var(--critical)">ロット量未設定</span>');
+    };
+
+    // 一覧
+    const t = document.getElementById('sched');
+    t.tHead.innerHTML = `<tr><th>状態</th><th>ライン</th><th>品番</th><th class="num">流動メーター数<br>(m)</th><th class="num" title="製品マスターの値">1分当たり<br>(m/分)</th><th>開始</th><th class="num">所要時間<br>(分)</th><th>開始〜終了</th><th>材料</th><th></th></tr>`;
+    document.getElementById('jobCount').textContent = `${state.schedule.length} 件`;
+    const row = x => {
+      const ng = x.conflicts.length > 0;
+      const badge = !x.ready ? '<span class="badge na">未入力</span>'
+        : x.tbd ? '<span class="badge tbd">未定</span>'
+        : !x.valid ? '<span class="badge na">未入力</span>'
+        : ng ? `<span class="badge ng">${icon('warn')}重複</span>` : `<span class="badge ok">${icon('ok')}OK</span>`;
+      const startCell = x.tbd
+        ? `<button class="btn tonal tbd-btn" data-settime="${x.j.id}" title="クリックで開始日時を入力（このラインの最後の作業の終了時刻が入ります）">${icon('today')}未定</button>`
+        : `<div class="startcell"><input type="datetime-local" data-jf="start" value="${esc(x.j.start)}"><button class="icon-btn sm" data-settbd="${x.j.id}" title="開始を未定に戻す" aria-label="開始を未定に戻す">${icon('close')}</button></div>`;
+      return `<tr data-id="${x.j.id}" class="${ng ? 'conflict' : ''}${x.tbd ? ' tbdrow' : ''}">
+        <td>${badge}</td>
+        <td><select data-jf="lineId" title="ラインを変更">${state.lines.map(l => `<option value="${l.id}" ${l.id === x.j.lineId ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></td>
+        <td><span class="pdot" style="background:${x.p ? colorOf(x.p) : 'transparent'}"></span><select data-jf="code">${x.p ? '' : '<option value="" selected>(製品を選択)</option>'}${state.products.map(p => `<option value="${esc(p.code)}" ${p.code === x.j.code ? 'selected' : ''}>${esc(p.code)}　${esc(p.name)}</option>`).join('')}</select></td>
+        <td class="num"><input type="number" data-jf="meters" min="0" step="any" class="${hasVal(x.j.meters) && Number(x.j.meters) > 0 ? '' : 'need'}" value="${esc(hasVal(x.j.meters) ? x.j.meters : '')}" placeholder="必須" title="この作業の流動メーター数(m)"></td>
+        <td class="num">${x.p ? (x.rate.missingR ? '<span class="sub2" style="color:var(--critical)">マスター未設定</span>' : `<span class="ro">${fmt(x.rate.mpm)}</span>`) : '—'}</td>
+        <td>${startCell}</td>
+        <td class="num">${x.ready ? `<div class="mval"><b>${fmt(x.min)}</b><span class="sub2">${Math.floor(Math.round(x.min)/60)}時間${pad2(Math.round(x.min)%60)}分</span></div>` : `<span class="sub2" style="color:var(--critical)">${!x.p ? '品番を選択' : x.rate.missingM ? '流動メーター数を入力' : x.rate.missingR ? 'マスターでm/分を設定' : '入力を確認'}</span>`}</td>
+        <td class="when">${x.valid ? fmtSpan(x.s, x.e) : x.tbd ? '<span class="ro">開始未定</span>' : '—'}${ng ? `<div style="font-size:12px;font-weight:500">重複：${x.conflicts.map(o => fmtSpan(o.s, o.e)).join('、')}</div>` : ''}</td>
+        <td class="mat-cell">${matCell(x)}</td>
+        <td><button class="icon-btn danger" data-deljob="${x.j.id}" title="削除" aria-label="削除">${icon('del')}</button></td></tr>`;
+    };
+    // ラインごとに分けて表示：見出し行（ライン名・件数・このラインに追加）＋そのラインの作業
+    t.tBodies[0].innerHTML = state.lines.map(l => {
+      const lj = jobs.filter(x => x.j.lineId === l.id);
+      const nT = lj.filter(x => x.tbd).length;
+      return `<tr class="lgroup"><td colspan="10"><div class="lg"><svg class="dot" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg><span class="lg-name">${esc(l.name)}</span>` +
+        `<span class="count">${lj.length} 件${nT ? `（未定 ${nT}）` : ''}</span><span style="flex:1"></span>` +
+        `<button class="btn text sm" data-addjob="${l.id}">${icon('add')}このラインに作業を追加</button></div></td></tr>` +
+        (lj.length ? lj.map(row).join('') : `<tr class="lempty"><td colspan="10">作業はありません</td></tr>`);
+    }).join('');
+  }
+
+  let lastMat = null;
+
+  // ================= ホーム（ポータル） =================
+  // ホームはページのタイトルだけのタイル（集計は各ページで確認する）
+  function renderHome(){
+    const host = document.getElementById('homeTiles'); if (!host) return;
+    const tile = (page, ic, title) => `<a class="tile" href="#${page}"><span class="ic">${icon(ic)}</span><h3>${title}</h3><span class="go">${icon('arrow')}</span></a>`;
+    host.innerHTML = tile('schedule', 'gantt', 'ライン別 生産スケジュール') + tile('materials', 'mat', '材料作成計画') + tile('stock', 'stock', '材料の在庫（端数）') + tile('master', 'master', 'マスター');
+  }
+
+  // ================= ページ切替（#home / #schedule / #materials / #master） =================
+  const PAGES = { home: 'ホーム', schedule: 'ライン別 生産スケジュール', materials: '材料作成計画', stock: '材料の在庫（端数）', master: 'マスター' };
+  const curPage = () => { const h = location.hash.replace(/^#\/?/, ''); return PAGES[h] ? h : 'home'; };
+  function applyPage(){
+    const pg = curPage();
+    document.querySelectorAll('.page').forEach(el => el.classList.toggle('active', el.dataset.page === pg));
+    document.querySelector('main.wrap').classList.toggle('wide', pg === 'schedule');   // スケジュールは画面の横幅いっぱいに大きく表示
+    document.querySelectorAll('[data-nav]').forEach(a => { if (a.dataset.nav === pg) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    document.title = pg === 'home' ? '生産スケジュール' : `${PAGES[pg]} | 生産スケジュール`;
+    document.getElementById('tip').style.display = 'none';
+  }
+  window.addEventListener('hashchange', () => { applyPage(); window.scrollTo(0, 0); render(); });   // ガントは表示中の幅で描き直す
+  const addDays = (d, n) => { const r = new Date(d); r.setDate(r.getDate() + n); return r; };
+  const ymd = d => `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
+  const mdw = d => `${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]})`;
+  // 1日の始まり（時）：「時」「日」表示は、この時刻で日を区切る（例：8 → 8:00〜翌8:00 を その日 とする）
+  const dayStartH = () => { const v = Math.floor(Number(state.dayStart)); return v >= 0 && v < 24 ? v : 0; };
+  const prodDay = d => { const r = new Date(d); r.setHours(r.getHours() - dayStartH()); r.setHours(0,0,0,0); return r; };   // その時刻が属する日（0:00の日付）
+  const dayAt = day => { const r = new Date(day); r.setHours(dayStartH(), 0, 0, 0); return r; };                        // その日の始まりの時刻
+  function ganttWindow(vj){
+    const sc = state.gScale || 'fit';
+    if (!vj.length){                                         // 開始の決まった作業が無い（未定の作業を置くために空のガントを出す）
+      const a = state.gAnchor && sc !== 'fit' ? new Date(state.gAnchor + 'T00:00') : prodDay(new Date());
+      if (sc === 'day') { const mon = addDays(a, -((a.getDay() + 6) % 7)); return [dayAt(mon), dayAt(addDays(mon, 6))]; }
+      return [dayAt(a), dayAt(addDays(a, 1))];
+    }
+    if (sc === 'fit'){
+      const t0 = new Date(Math.min(...vj.map(x => x.s))); t0.setMinutes(0,0,0); t0.setHours(t0.getHours() - 1);
+      const t1 = new Date(Math.ceil(Math.max(...vj.map(x => x.e)) / 3600e3) * 3600e3 + 3600e3);
+      return [t0, t1];
+    }
+    const a = state.gAnchor ? new Date(state.gAnchor + 'T00:00') : prodDay(new Date(Math.min(...vj.map(x => x.s))));
+    if (sc === 'hour') return [dayAt(a), dayAt(addDays(a, 1))];          // 始まりの時刻〜翌日の始まりの時刻（0時なら 0:00〜24:00）
+    const mon = addDays(a, -((a.getDay() + 6) % 7));
+    return [dayAt(mon), dayAt(addDays(mon, 6))];                           // 月〜土（日曜なし）。各日は始まりの時刻から
+  }
+  function ganttTicks(t0, t1, pxPerH){
+    const sc = state.gScale || 'fit', major = [], minor = [];
+    const DS = dayStartH();
+    // 小区切りは始まりの時刻から step 時間ごと（始まりの時刻そのものは大区切りの線）
+    const eachHour = (step, lab) => { const t = new Date(t0); t.setMinutes(0,0,0); if (t < t0) t.setHours(t.getHours()+1);
+      for (; t <= t1; t.setHours(t.getHours() + 1)) { const h = (t.getHours() - DS + 24) % 24; if (h % step === 0 && h !== 0) minor.push({ t: new Date(t), label: lab(t) }); } };
+    const eachDay = (fn) => { const d = new Date(t0); d.setHours(DS,0,0,0); if (d < t0) d.setDate(d.getDate()+1); for (; d <= t1; d.setDate(d.getDate()+1)) fn(new Date(d)); };
+    const hLab = t => DS && t.getHours() === 0 ? `${t.getMonth()+1}/${t.getDate()} 0時` : `${t.getHours()}時`;   // 日付が変わる所は日付も
+    if (sc === 'hour'){
+      major.push({ t: t0, label: mdw(t0), edge: true });
+      eachDay(d => { if (+d !== +t0) major.push({ t: d, label: mdw(d) }); });
+      eachHour(pxPerH >= 34 ? 1 : 2, hLab);
+    } else if (sc === 'day'){
+      eachDay(d => major.push({ t: d, label: mdw(d) }));
+      eachHour(pxPerH * 6 >= 30 ? 6 : 12, t => `${t.getHours()}時`);   // 日表示：始まりから6時間（または12時間）ごと
+    } else if (sc === 'week'){
+      eachDay(d => {
+        if (d.getDay() === 1) major.push({ t: d, label: `${d.getMonth()+1}/${d.getDate()}〜 の週` });
+        else minor.push({ t: d, label: pxPerH * 24 >= 16 ? String(d.getDate()) : '' });
+      });
+    } else {
+      const pxDay = pxPerH * 24;
+      eachDay(d => major.push({ t: d, label: pxDay >= 70 ? mdw(d) : (d.getDay() === 1 ? mdw(d) : '') }));
+      const stepH = [1,2,3,6,12].find(h => pxPerH * h >= 44);
+      if (stepH) eachHour(stepH, t => `${pad2(t.getHours())}:00`);
+    }
+    if (sc !== 'hour' && sc !== 'week' && (t0.getHours() !== DS || t0.getMinutes())){
+      const first = major[0];
+      if (!first || (first.t - t0) / 3600e3 * pxPerH > 80) major.unshift({ t: t0, label: mdw(prodDay(t0)), edge: true });
+    }
+    return { major, minor };
+  }
+  function rangeLabel(t0, t1){
+    const sc = state.gScale || 'fit';
+    const DS = dayStartH();
+    if (sc === 'hour') return `${t0.getFullYear()}/${mdw(t0)}${DS ? `（${DS}:00〜翌${DS}:00）` : ''}`;
+    const e = sc === 'day' ? prodDay(new Date(t1 - 1)) : new Date(t1 - 1);
+    return `${t0.getFullYear()}/${mdw(t0)} 〜 ${mdw(e)}${sc === 'day' && DS ? `（各日 ${DS}:00 から）` : ''}`;
+  }
+
+  function renderGantt(jobs, overlaps){
+    const host = document.getElementById('gantt');
+    const dsSel = document.getElementById('dayStartSel'), DS = dayStartH();
+    if (!dsSel.options.length) dsSel.innerHTML = Array.from({ length: 24 }, (_, h) => `<option value="${h}">${h}時</option>`).join('');
+    dsSel.value = String(DS);
+    if (!['fit','hour','day'].includes(state.gScale)) state.gScale = 'fit';
+    const sc = state.gScale;
+    document.querySelectorAll('#gScaleSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.gs === sc));
+    document.querySelectorAll('[data-gnav]').forEach(b => b.disabled = sc === 'fit');
+    const vjAll = jobs.filter(x => x.valid);
+    renderJobTray(jobs);
+    if (!vjAll.length && !jobs.some(x => x.tbd && x.ready)){ host.innerHTML = ''; document.getElementById('gRange').textContent = ''; gGeo = null; return; }
+    let [t0, t1] = ganttWindow(vjAll);
+    if (gPan) { t0 = new Date(+t0 + gPan); t1 = new Date(+t1 + gPan); }   // ドラッグ中に端で時間軸を送った分（v0.13.1.0）
+    gLast = { jobs, overlaps };
+    document.getElementById('gRange').textContent = rangeLabel(t0, t1);
+    const vj = vjAll.filter(x => x.e > t0 && x.s < t1);
+    const spanH = (t1 - t0) / 3600e3;
+    const W = host.clientWidth || 1000, padL = 110, padR = 16, padT = 58, laneH = 84, H = padT + state.lines.length * laneH + 8;   // v0.8.0.1 で拡大
+    const pxPerH = (W - padL - padR) / spanH;
+    const x = d => padL + (W - padL - padR) * ((d - t0) / (t1 - t0));
+    let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="ライン別スケジュール"><defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--critical)" opacity=".55"/><line x1="0" y1="0" x2="0" y2="6" stroke="var(--critical)" stroke-width="3"/></pattern><clipPath id="gclip"><rect x="${padL}" y="0" width="${W-padL-padR}" height="${H}"/></clipPath></defs>`;
+    state.lines.forEach((l, i) => s += `<rect class="g-lane" x="${padL}" y="${padT + i*laneH + 6}" width="${W-padL-padR}" height="${laneH-12}" rx="6"/><text class="g-lbl" x="${padL-12}" y="${padT + i*laneH + laneH/2 + 5}" text-anchor="end">${esc(l.name.length > 7 ? l.name.slice(0,7)+'…' : l.name)}</text>`);
+    s += `<g clip-path="url(#gclip)">`;
+    s += `</g>`;
+    // 時間軸（上段＝大区切り、下段＝小区切り）
+    const { major, minor } = ganttTicks(t0, t1, pxPerH);
+    minor.forEach(m => { s += `<line class="gridline" x1="${x(m.t)}" x2="${x(m.t)}" y1="${padT-6}" y2="${H-8}"/>`; if (m.label && x(m.t) < W - padR - 12) s += `<text class="tick${m.wk?' wk':''}" x="${x(m.t)}" y="${padT-12}" text-anchor="middle">${m.label}</text>`; });
+    major.forEach(m => { if (!m.edge) s += `<line class="gmajor" x1="${x(m.t)}" x2="${x(m.t)}" y1="6" y2="${H-8}"/>`; if (m.label && x(m.t) < W - padR - 60) s += `<text class="tick${m.wk?' wk':''}" x="${x(m.t)+4}" y="20" style="font-weight:600">${m.label}</text>`; });
+    s += `<g clip-path="url(#gclip)">`;
+    // 作業バー
+    vj.forEach(j => {
+      const li = state.lines.findIndex(l => l.id === j.j.lineId); if (li < 0) return;
+      const y = padT + li*laneH + 26, h = laneH - 36, bx = x(j.s), bw = Math.max(2, x(j.e) - x(j.s));
+      const pc = colorOf(j.p), ink = inkFor(pc);
+      s += `<g class="g-hit" data-id="${j.j.id}"><rect class="g-bar" x="${bx}" y="${y}" width="${bw}" height="${h}" rx="6" style="fill:${pc}" stroke="var(--surface-1)" stroke-width="2"/>`;
+      const vx0 = Math.max(bx, padL), vw = Math.min(bx + bw, W - padR) - vx0;
+      if (vw > 40) s += `<text class="g-txt" style="fill:${ink}" x="${vx0+8}" y="${y+h/2+5}">${esc((j.p.name || j.p.code).slice(0, Math.floor((vw - 8) / 16)))}</text>`;
+      s += '</g>';
+      j.refills.forEach((rt, k) => {
+        if (rt < t0 || rt > t1) return;
+        const rx = x(rt), ty = padT + li*laneH + 8;
+        s += `<g class="g-rf" data-id="${j.j.id}" data-k="${k}"><line x1="${rx}" x2="${rx}" y1="${ty+11}" y2="${y+h}" class="g-rfl"/><path d="M${rx-7},${ty} h14 l-7,11 z" class="g-rfm"/><rect x="${rx-9}" y="${ty-2}" width="18" height="${y+h-ty+2}" fill="transparent"/></g>`;
+      });
+    });
+    overlaps.forEach(o => {
+      if (o.e <= t0 || o.s >= t1) return;
+      const li = state.lines.findIndex(l => l.id === o.a.j.lineId);
+      s += `<rect class="g-ov" x="${x(o.s)}" y="${padT + li*laneH + 7}" width="${Math.max(3, x(o.e)-x(o.s))}" height="${laneH-14}" rx="4" pointer-events="none"/>`;
+    });
+    s += '</g></svg>';
+    host.innerHTML = s;
+    gGeo = { t0: +t0, t1: +t1, W, H, padL, padR, padT, laneH, jobs: new Map(jobs.map(v => [v.j.id, v])) };
+    const tip = document.getElementById('tip');
+    // 詳細の見出し：品番の色・品番・品名（pre があれば品番の前に）・ライン
+    const tipHead = (p, lineId, pre) => `<div class="t-head"><span class="t-sw" style="background:${colorOf(p)}"></span><span class="t-code">${pre ? esc(pre) + '　' : ''}${esc(p.code)}</span><span class="t-name">${esc(p.name || '')}</span><span class="t-line"><span>${esc(lineName(lineId))}</span></span></div>`;
+    host.querySelectorAll('.g-hit').forEach(g => {
+      g.addEventListener('mousemove', ev => {
+        const j = vj.find(v => v.j.id === g.dataset.id);
+        // 詳細（v0.14.1.2：計算の行は出さない。見出し＋見出し／値の2列で見やすく）
+        const m = Math.round(j.min), v = lastMat && lastMat.byJob.get(j.j.id);
+        const row = (k, val, cls = '') => `<span class="t-k${cls}">${k}</span><span class="t-v${cls}">${val}</span>`;
+        tip.innerHTML = tipHead(j.p, j.j.lineId) + '<div class="t-grid">' +
+          row('時間', fmtSpan(j.s, j.e)) +
+          row('所要', `${Math.floor(m / 60)}時間${pad2(m % 60)}分<small>${fmt(j.min)} 分</small>`) +
+          (v && !v.err ? row('材料', `${esc(v.m.name || v.m.code)} ${fmtQty(v.use, v.m)}<span class="t-sub">${esc(v.m.code)}${v.lots.length || (v.stocks && v.stocks.length) ? '・' + [v.stocks && v.stocks.length ? '在庫' : '', v.lots.length ? 'ロット ' + lotRange(v.lots) : ''].filter(Boolean).join('＋') : ''}</span>`) : '') +
+          (j.refills.length ? row('補充', `${j.refills.length}回<small>${fmt(j.p.refill)}${REFILL_UNITS[j.p.refillUnit||'hour']}ごと</small>`) : '') +
+          (j.conflicts.length ? row('⚠ 重複', j.conflicts.map(o => fmtSpan(o.s, o.e)).join('<br>'), ' t-warn') : '') + '</div>';
+        tip.classList.add('g-tip'); tip.style.display = 'block';
+        const tw = tip.offsetWidth; let left = ev.clientX + 14; if (left + tw > window.innerWidth - 8) left = ev.clientX - tw - 14;
+        tip.style.left = left + window.scrollX + 'px'; tip.style.top = ev.clientY + window.scrollY + 14 + 'px';
+      });
+      g.addEventListener('mouseleave', () => tip.style.display = 'none');
+      g.addEventListener('click', ev => g.dispatchEvent(new MouseEvent('mousemove', { clientX: ev.clientX, clientY: ev.clientY })));   // タブレット：タップで表示
+    });
+    host.querySelectorAll('.g-rf').forEach(g => {
+      g.addEventListener('mousemove', ev => {
+        const j = vj.find(v => v.j.id === g.dataset.id), k = +g.dataset.k;
+        tip.innerHTML = tipHead(j.p, j.j.lineId, `▼ 補充 ${k+1}回目`) + '<div class="t-grid">' +
+          `<span class="t-k">時刻</span><span class="t-v">${fmtDT(j.refills[k])}</span>` +
+          `<span class="t-k">回数</span><span class="t-v">${k+1}回目<small>全${j.refills.length}回</small></span>` +
+          `<span class="t-k">間隔</span><span class="t-v">${fmt(j.p.refill)} ${REFILL_UNITS[j.p.refillUnit||'hour']}ごと</span></div>`;
+        tip.classList.add('g-tip'); tip.style.display = 'block';
+        const tw = tip.offsetWidth; let left = ev.clientX + 14; if (left + tw > window.innerWidth - 8) left = ev.clientX - tw - 14;
+        tip.style.left = left + window.scrollX + 'px'; tip.style.top = ev.clientY + window.scrollY + 14 + 'px';
+      });
+      g.addEventListener('mouseleave', () => tip.style.display = 'none');
+      g.addEventListener('click', ev => g.dispatchEvent(new MouseEvent('mousemove', { clientX: ev.clientX, clientY: ev.clientY })));   // タブレット：タップで表示
+    });
+  }
+
+  // ================= ガントでの作業の移動（v0.11.0.0） =================
+  // ・ガントのバー：左右にスライドで開始時刻、上下でライン。置き場（#jobTray）へ落とすと開始を未定に戻す
+  // ・置き場のカード（開始未定で、品番と流動mがそろった作業）：ガントのラインに落とすと、落とした位置が開始時刻
+  // ・時刻は10分刻み。重なっても置ける（重複は今までどおり赤で知らせる）
+  // ・マウスは4px動かすとドラッグ開始。指は長押し（0.3秒）でドラッグ開始、それより前に動かしたらスクロール
+  let gGeo = null;              // 直前に描いたガントの寸法（renderGantt で更新）
+  let gDrag = null, gClickBlock = 0;
+  const G_SNAP = 10 * 60e3;
+  // ドラッグ中にガントの左右の端（目盛りの範囲の端から30px）へ寄せると、時間軸をその向きに送る（v0.13.1.0）
+  // ・送った量は gPan（ミリ秒）。ドラッグが終わったら 0 に戻す（時・日表示は、置いた作業が見える日へ基準日を移す）
+  let gPan = 0, gLast = null;
+  const G_EDGE = 30;
+  function renderJobTray(jobs){
+    const list = jobs.filter(x => x.tbd && x.ready), ng = jobs.filter(x => x.tbd && !x.ready).length;
+    document.getElementById('jobTrayCount').textContent = `${list.length} 件`;
+    document.getElementById('jobTray').innerHTML = (list.length ? list.map(x => { const c = colorOf(x.p);
+      return `<div class="jcard" data-jid="${esc(x.j.id)}" style="background:${c};color:${inkFor(c)}" title="${esc(`${lineName(x.j.lineId)}　${x.p.code} ${x.p.name}\n流動 ${fmt(x.rate.meters)} m ／ 所要 ${fmt(x.min)} 分`)}"><b>${esc(x.p.code)}</b><span>${esc(lineName(x.j.lineId))}・${fmtDur(x.min)}</span></div>`; }).join('')
+      : '<span class="tray-empty">開始が未定の作業はありません（ガントのバーをここに置くと未定に戻せます）</span>') +
+      (ng ? `<span class="tray-empty">ほかに品番・流動mが未入力の作業が ${ng} 件（作業一覧で入力すると、ここに出ます）</span>` : '');
+  }
+  function gTarget(cx, cy){
+    const tray = document.getElementById('jobTray'), tr = tray.getBoundingClientRect();
+    if (cx >= tr.left && cx <= tr.right && cy >= tr.top && cy <= tr.bottom) return { tray: true };
+    const svg = document.querySelector('#gantt svg'); if (!svg || !gGeo) return null;
+    const r = svg.getBoundingClientRect(), k = r.width / gGeo.W, py = (cy - r.top) / k; let px = (cx - r.left) / k;
+    if (py < gGeo.padT - 40 || py > gGeo.H + 20) return null;        // 左右は目盛りの範囲の外でも置ける（端で時間軸を送る）
+    px = Math.max(gGeo.padL, Math.min(gGeo.W - gGeo.padR, px));
+    const li = Math.max(0, Math.min(state.lines.length - 1, Math.floor((py - gGeo.padT) / gGeo.laneH)));
+    return { li, px, k, msPerPx: (gGeo.t1 - gGeo.t0) / (gGeo.W - gGeo.padL - gGeo.padR) };
+  }
+  const gSnap = t => Math.round(t / G_SNAP) * G_SNAP;
+  function gStart(){
+    const d = gDrag; d.on = true; d.pan0 = gPan;
+    document.getElementById('tip').style.display = 'none';
+    d.el.classList.remove('g-press'); d.el.classList.add('g-dragging');
+    document.body.classList.add('g-grabbing');
+    // つかんだ物（カード・バー）を持ち上げて、ポインターについて動かす（置き先は点線の枠で示す）
+    let g, r;
+    if (d.kind === 'card') {
+      r = d.el.getBoundingClientRect(); g = d.el.cloneNode(true);
+      g.classList.remove('g-dragging', 'g-press'); g.classList.add('jghost');
+    } else {
+      const x = gGeo && gGeo.jobs.get(d.id), br = d.el.querySelector('.g-bar').getBoundingClientRect(), c = x ? colorOf(x.p) : 'var(--series-1)';
+      const w = Math.max(90, Math.min(360, br.width));            // とても長い・短いバーは持ちやすい幅にする
+      const left = Math.max(br.left, Math.min(d.x0 - 24, br.right - w));   // つかんだ所がゴーストの中に入るように
+      r = { left, top: br.top, width: w, height: br.height };
+      g = document.createElement('div'); g.className = 'jghost gbar-ghost';
+      g.style.cssText = `width:${w}px;height:${br.height}px;background:${c};color:${inkFor(c)}`;
+      g.innerHTML = x ? `${esc(x.p.code)}<span>${esc(x.p.name || '')}</span>` : '';
+    }
+    g.style.left = r.left + 'px'; g.style.top = r.top + 'px';
+    g.style.setProperty('--gx', (d.x0 - r.left) + 'px'); g.style.setProperty('--gy', (d.y0 - r.top) + 'px');
+    document.body.appendChild(g); Object.assign(d, { ghost: g, dx: d.x0 - r.left, dy: d.y0 - r.top });
+    if (d.touch && navigator.vibrate) try { navigator.vibrate(15); } catch(_) {}
+    gMove();
+  }
+  function gMove(){
+    const d = gDrag, x = gGeo && gGeo.jobs.get(d.id); if (!x) return;
+    if (d.ghost) { d.ghost.style.left = (d.x - d.dx) + 'px'; d.ghost.style.top = (d.y - d.dy) + 'px'; }
+    const t = gTarget(d.x, d.y), tip = document.getElementById('tip'), svg = document.querySelector('#gantt svg');
+    document.getElementById('jobTray').classList.toggle('over', !!(t && t.tray && d.kind === 'bar'));
+    let pv = svg && svg.querySelector('.g-prev-grp');
+    d.drop = null;
+    // 左右の端：時間軸を送る（端に近いほど速く）
+    d.pdir = 0;
+    if (t && !t.tray && svg) {
+      const r = svg.getBoundingClientRect(), k = r.width / gGeo.W, px = (d.x - r.left) / k;
+      const lo = gGeo.padL + G_EDGE, hi = gGeo.W - gGeo.padR - G_EDGE;
+      if (px < lo) { d.pdir = -1; d.pspd = Math.min(1, (lo - px) / G_EDGE); }
+      else if (px > hi) { d.pdir = 1; d.pspd = Math.min(1, (px - hi) / G_EDGE); }
+    }
+    if (t && !t.tray) {
+      const dur = x.min * 60e3;
+      const st = d.kind === 'bar' ? gSnap(+x.s + (d.x - d.x0) / t.k * t.msPerPx + (gPan - d.pan0)) : gSnap(gGeo.t0 + (t.px - gGeo.padL) * t.msPerPx);
+      const line = state.lines[t.li];
+      d.drop = { start: st, lineId: line.id };
+      const X = v => gGeo.padL + (gGeo.W - gGeo.padL - gGeo.padR) * ((v - gGeo.t0) / (gGeo.t1 - gGeo.t0));
+      const bx = X(st), bw = Math.max(4, X(st + dur) - bx), by = gGeo.padT + t.li * gGeo.laneH + 26, bh = gGeo.laneH - 36;
+      if (!pv) { pv = document.createElementNS('http://www.w3.org/2000/svg', 'g'); pv.setAttribute('class', 'g-prev-grp'); svg.appendChild(pv); }
+      pv.innerHTML = `<rect class="g-prev-fill" x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="6" style="fill:${colorOf(x.p)}"/><rect class="g-prev" x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="6"/>`;
+      tip.innerHTML = `<b>${esc(line.name)}　${esc(x.p.code)}</b>${fmtSpan(new Date(st), new Date(st + dur))}${d.pdir ? `<br><span class="k">${d.pdir < 0 ? '◀ 前へ送っています' : '次へ送っています ▶'}</span>` : ''}`;
+    } else {
+      if (pv) pv.remove();
+      if (t && t.tray && d.kind === 'bar') { d.drop = { tray: true }; tip.innerHTML = '<b>開始を未定に戻す</b>'; }
+      else tip.innerHTML = '<b>ここには置けません</b>';
+    }
+    tip.classList.remove('g-tip'); tip.style.display = 'block';   // ドラッグ中は小さい表示のまま
+    tip.style.left = d.x + 16 + window.scrollX + 'px'; tip.style.top = d.y + 18 + window.scrollY + 'px';
+    if (d.touch) { if (d.y < 70) window.scrollBy(0, -14); else if (d.y > window.innerHeight - 70) window.scrollBy(0, 14); }
+    if (d.pdir && !d.raf) { d.pt = d.pt || performance.now(); d.raf = setTimeout(gPanStep, 20); }
+  }
+  function gPanStep(){
+    const d = gDrag; if (!d) return;
+    d.raf = 0; if (!d.pdir || !gGeo || !gLast) { d.pt = 0; return; }
+    const ts = performance.now(), dt = Math.min(50, ts - d.pt); d.pt = ts;
+    gPan += d.pdir * (gGeo.t1 - gGeo.t0) * 0.00035 * (0.25 + 0.75 * d.pspd) * dt;   // 1秒で表示幅の 9〜35%
+    renderGantt(gLast.jobs, gLast.overlaps);
+    if (d.kind === 'bar') { const b = document.querySelector(`#gantt .g-hit[data-id="${CSS.escape(d.id)}"]`); if (b) { b.classList.add('g-dragging'); d.el = b; } }
+    gMove();                                                    // 端にいる間は gMove が次のコマを予約する
+  }
+  function gEnd(apply){
+    const d = gDrag; if (!d) return; gDrag = null;
+    clearTimeout(d.timer);
+    if (d.raf) clearTimeout(d.raf);
+    const pan = gPan; gPan = 0;
+    if (d.ghost) d.ghost.remove();
+    d.el.classList.remove('g-press'); document.body.classList.remove('g-grabbing');
+    if (!d.on) return;
+    gClickBlock = Date.now();
+    document.getElementById('tip').style.display = 'none';
+    document.getElementById('jobTray').classList.remove('over');
+    const j = state.schedule.find(v => v.id === d.id);
+    if (apply && j && d.drop) {
+      if (d.drop.tray) j.start = '';
+      else {
+        j.start = toLocalInput(new Date(d.drop.start)); j.lineId = d.drop.lineId;
+        // 時・日表示で、送った先（元の表示範囲の外）に置いたときは、置いた作業が見えるよう基準日を移す
+        if (pan && state.gScale !== 'fit' && gGeo && (d.drop.start < gGeo.t0 - pan || d.drop.start >= gGeo.t1 - pan)) state.gAnchor = ymd(prodDay(new Date(d.drop.start)));
+      }
+      save();
+    }
+    render();
+  }
+  document.addEventListener('pointerdown', e => {
+    if (gDrag || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const bar = e.target.closest('#gantt .g-hit'), card = !bar && e.target.closest('#jobTray .jcard');
+    if (!bar && !card) return;
+    if (e.pointerType === 'mouse') e.preventDefault();          // 文字の選択を始めない
+    gDrag = { kind: bar ? 'bar' : 'card', id: bar ? bar.dataset.id : card.dataset.jid, el: bar || card, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, on: false, touch: e.pointerType !== 'mouse' };
+    if (!gDrag.touch) { gDrag.el.classList.add('g-press'); document.body.classList.add('g-grabbing'); }   // マウス：押した時点で「つかんだ」表示（指は長押しが決まってから）
+    if (gDrag.touch) gDrag.timer = setTimeout(() => { if (gDrag && !gDrag.on) gStart(); }, 300);
+  });
+  document.addEventListener('pointermove', e => {
+    const d = gDrag; if (!d) return;
+    d.x = e.clientX; d.y = e.clientY;
+    if (!d.on) { if (Math.hypot(d.x - d.x0, d.y - d.y0) > (d.touch ? 8 : 4)) { if (d.touch) gEnd(false); else gStart(); } return; }
+    gMove();
+  });
+  document.addEventListener('pointerup', () => { if (gDrag) gEnd(true); });
+  document.addEventListener('pointercancel', () => { if (gDrag) gEnd(false); });
+  document.addEventListener('touchmove', e => { if (gDrag && gDrag.on) e.preventDefault(); }, { passive: false });   // ドラッグ中は画面をスクロールしない
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && gDrag) gEnd(false); });
+  document.addEventListener('click', e => { if (Date.now() - gClickBlock < 400) { e.stopPropagation(); e.preventDefault(); } }, true);   // ドラッグの後のクリック（詳細表示）を起こさない
+  document.addEventListener('contextmenu', e => { if (isTouch() && e.target.closest('#gantt .g-hit,#jobTray .jcard')) e.preventDefault(); });
+
+  // ガントの詳細（tip）：ほかの所に触れたら閉じる（タップで開いたとき用）
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('.g-hit,.g-rf')) document.getElementById('tip').style.display = 'none'; });
+
+  // ---- タイムライン表示切替 ----
+  document.getElementById('gScaleSeg').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    state.gScale = b.dataset.gs; save(); render();
+  });
+  document.getElementById('dayStartSel').addEventListener('change', e => { state.dayStart = Number(e.target.value) || 0; save(); render(); });
+  document.querySelectorAll('[data-gnav]').forEach(b => b.addEventListener('click', () => {
+    const sc = state.gScale || 'fit'; if (sc === 'fit') return;
+    const n = +b.dataset.gnav;
+    let a;
+    if (n === 0) a = prodDay(new Date());
+    else {
+      const vj = computeJobs().jobs.filter(x => x.valid);
+      a = state.gAnchor ? new Date(state.gAnchor + 'T00:00') : prodDay(vj.length ? new Date(Math.min(...vj.map(x => x.s))) : new Date());
+      a = addDays(a, n * ({ hour: 1, day: 7 })[sc]);
+    }
+    state.gAnchor = ymd(a); save(); render();
+  }));
+
+  // 同じ品番で直近（開始が最も遅い）作業の 流動メーター数 を初期値としてコピー
+  function copyLastRate(job){
+    const prev = state.schedule.filter(v => v !== job && v.code === job.code && hasVal(v.meters))
+      .sort((a, b) => String(b.start).localeCompare(String(a.start)))[0];
+    if (prev) job.meters = prev.meters;
+  }
+
+  // ---- スケジュール操作 ----
+  // ---- 材料作成計画：作成場所の入力・表示する場所の切替 ----
+  const matPlanCard = document.getElementById('matPlanCard');
+  matPlanCard.addEventListener('change', e => {
+    const id = e.target.dataset.place; if (!id) return;
+    const l = state.lines.find(v => v.id === id); if (!l) return;
+    l.place = e.target.value.trim(); save(); render();
+  });
+  matPlanCard.addEventListener('click', e => {
+    const b = e.target.closest('[data-mview]'); if (!b) return;
+    state.matView = b.dataset.mview; save(); render();
+  });
+
+  // ラインが空く時刻：そのラインの（開始が決まっている）最後の作業の終了。無ければ次の正時
+  function lineFreeAt(lineId, exceptId){
+    const ends = computeJobs().jobs.filter(x => x.valid && x.j.lineId === lineId && x.j.id !== exceptId).map(x => x.e);
+    if (ends.length) return new Date(Math.max(...ends));
+    const d = new Date(); d.setMinutes(0, 0, 0); d.setHours(d.getHours() + 1); return d;
+  }
+  // 作業を追加：開始は「未定」。品番はマスターの先頭、流動メーター数は同じ品番の直近の値
+  function addJobTo(lineId){
+    const p = state.products[0];
+    const job = { id: uid('J'), lineId, code: p ? p.code : '', start: '' };
+    copyLastRate(job);
+    state.schedule.push(job);
+    save(); render();
+  }
+
+  const schedCard = document.getElementById('schedCard');
+  schedCard.addEventListener('change', e => {
+    const el = e.target;
+    if (el.dataset.line){ const l = state.lines.find(v => v.id === el.dataset.line); if (l) l.name = el.value.trim() || l.name; save(); render(); return; }
+    const tr = el.closest('tr[data-id]'), f = el.dataset.jf; if (!tr || !f) return;
+    const j = state.schedule.find(v => v.id === tr.dataset.id); if (!j) return;
+    if (f === 'code') { j.code = el.value; if (!hasVal(j.meters)) copyLastRate(j); }
+    else if (f === 'meters') {
+      const v = el.value.trim();
+      if (v === '' || isNaN(parseFloat(v))) delete j[f]; else j[f] = Math.max(0, parseFloat(v));
+    } else j[f] = el.value;
+    save(); render();
+  });
+  schedCard.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'addLine'){
+      const n = state.lines.length;
+      const name = 'ライン' + (n < 26 ? String.fromCharCode(65 + n) : n + 1);
+      state.lines.push({ id: uid('L'), name, place: '' }); save(); render(); return;
+    }
+    if (b.dataset.delline){ state.lines = state.lines.filter(l => l.id !== b.dataset.delline); save(); render(); return; }
+    if (b.dataset.deljob){ state.schedule = state.schedule.filter(j => j.id !== b.dataset.deljob); save(); render(); return; }
+    if (b.dataset.addjob){ addJobTo(b.dataset.addjob); return; }
+    if (b.dataset.settime){                                     // 未定 → 日時を入力
+      const j = state.schedule.find(v => v.id === b.dataset.settime); if (!j) return;
+      j.start = toLocalInput(lineFreeAt(j.lineId, j.id)); save(); render();
+      const inp = document.querySelector(`#sched tr[data-id="${j.id}"] input[data-jf="start"]`); if (inp) inp.focus();
+      return;
+    }
+    if (b.dataset.settbd){                                      // 日時 → 未定
+      const j = state.schedule.find(v => v.id === b.dataset.settbd); if (j) { j.start = ''; save(); render(); }
+      return;
+    }
+    if (b.id === 'addJob'){
+      // 最も早く空くラインに、開始未定で追加
+      let best = null;
+      state.lines.forEach(l => { const t = lineFreeAt(l.id); if (!best || t < best.t) best = { l, t }; });
+      if (best) addJobTo(best.l.id);
+      return;
+    }
+    if (b.id === 'packJobs'){
+      const { jobs } = computeJobs();
+      state.lines.forEach(l => {
+        let cursor = null;
+        jobs.filter(x => x.valid && x.j.lineId === l.id).forEach(x => {
+          let s = x.s; if (cursor && s < cursor) s = cursor;
+          x.j.start = toLocalInput(s);
+          cursor = addWork(s, x.min);
+        });
+      });
+      save(); render(); return;
+    }
+  });
+
+  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 120); });
+  applyPage();
+  render();
+})();
+</script>
+</body>
+</html>
