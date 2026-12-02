@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="0.14.1.0">
+<meta name="version" content="0.14.1.1">
 <title>生産スケジュール</title>
 <style>
 /* ---- Material Design 3 風トークン ---- */
@@ -152,8 +152,11 @@ svg.i{width:18px;height:18px;fill:currentColor;flex:none}
 .touch .wrap.wide #sched tbody tr:not(.lgroup):not(.lempty){height:72px}
 .touch table:not(#sched) tbody td{padding-top:8px;padding-bottom:8px}
 .touch .lotcard{padding:10px 12px;-webkit-touch-callout:none;-webkit-user-select:none}
-.touch .lotcard b{font-size:14px}
-.touch .lotcard span{font-size:12px}
+.touch .lc-head b{font-size:15px}
+.touch .lc-v{font-size:14px}
+.touch .lc-k{font-size:12px}
+.touch .lc-row{gap:4px}
+.touch .dropzone .lotcard{padding-left:9px;padding-right:9px}   /* タブレット：ボードの枠の中（幅が狭い）でも1行に収める */
 .touch .tray .lotcard{width:170px}
 .touch .lotcard:hover{box-shadow:var(--e1);filter:none}
 .touch .wrap{padding:16px 12px}
@@ -401,16 +404,20 @@ tbody tr.lempty:hover td{background:transparent}
 .tray .lotcard{width:150px}
 .tray-empty{color:var(--text-muted);font-size:12px;align-self:center}
 .lotcard{display:flex;flex-direction:column;gap:1px;padding:8px 10px;border-radius:10px;background:var(--primary);color:var(--on-primary);box-shadow:var(--e1);cursor:grab;user-select:none;line-height:1.35;border:2px solid transparent}
-.lotcard b{font-size:13px;font-weight:600}
-.lotcard span{font-size:11px;opacity:.9}
-.lotcard .lc-place{opacity:.75}
+/* カードの中身（v0.14.1.1）：1行目＝材料名＋ロット番号、2行目以降＝見出し（小さく）と値（太く） */
+.lotcard{gap:3px}
+.lc-head{display:flex;align-items:center;gap:6px;min-width:0;margin-bottom:1px}
+.lc-head b{font-size:14px;font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lc-no{flex:none;font-size:12px;font-weight:700;padding:0 7px;border-radius:9px;line-height:18px;background:rgba(255,255,255,.28);box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.lc-row{display:flex;align-items:baseline;gap:6px;white-space:nowrap}
+.lc-k{flex:none;font-size:11px;font-weight:600;opacity:.78;min-width:2.2em}
+.lc-v{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 .lotcard:hover{box-shadow:var(--e2);filter:brightness(1.06)}
 .lotcard:focus-visible{outline:2px solid var(--text-primary);outline-offset:2px}
 .lotcard.sel{border-color:var(--text-primary);box-shadow:0 0 0 3px var(--primary-container)}
 .lotcard.dragging{opacity:.3}
 .lotcard.g-press{border-color:var(--text-primary)}
-.lotcard .lc-exp{font-weight:600;opacity:1}
-.lotcard .lc-err{display:inline-block;margin-top:3px;align-self:flex-start;background:var(--critical);color:#fff;border-radius:6px;padding:1px 6px;font-weight:600;opacity:1}
+.lotcard .lc-err{display:inline-block;margin-top:2px;font-size:11px;align-self:flex-start;background:var(--critical);color:#fff;border-radius:6px;padding:1px 6px;font-weight:600;opacity:1}
 .lotcard.err{border-color:var(--critical);box-shadow:0 0 0 3px var(--crit-bg),var(--e1)}
 .lotcard.tbd{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.18) 0 6px,transparent 6px 12px)}
 tr.tbdlot td{background:var(--surface-2)}
@@ -575,7 +582,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
       <li><b>置いたカードには使用期限</b>（作成日＋静置時間＋使用期限。日付のみ）を表示します。作成日が「作成する時間帯」の日付から外れると、カードが赤くなり上にエラーを表示します（置くことはできます）。</li>
       <li><b>#未定</b> のカードは、生産開始が未定の作業の分です。使用量の合計からロット数だけを求めています（時間帯のチェックはしません）。</li>
       <li>ドラッグできない環境では、カードをクリックして選び、置きたい枠（または置き場）をクリックしても移せます。</li>
-      <li>カードの「〜○○まで」は、作成する時間帯の最も遅い時刻です。配置は「そのロットを最初に使う作業」にひも付けて保存するので、前に作業を足すなどしてロット番号が変わっても、置いたカードは同じロットのままです。作業の削除などで対応するロットが無くなった配置は、ボードから外して上に知らせます（#未定のロットは番号で保存します）。</li>
+      <li>カードの「作成 〜○○」は、作成する時間帯の最も遅い時刻（この時刻までに作り終える）、「期限」は置いた日から求めた使用期限です。ライン・作成場所などの詳しい内容は、カードにマウスを乗せると表示されます。配置は「そのロットを最初に使う作業」にひも付けて保存するので、前に作業を足すなどしてロット番号が変わっても、置いたカードは同じロットのままです。作業の削除などで対応するロットが無くなった配置は、ボードから外して上に知らせます（#未定のロットは番号で保存します）。</li>
     </ul></div>
   </section>
 
@@ -663,7 +670,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
 
 <script>
 (() => {
-  const APP_VERSION = '0.14.1.0';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
+  const APP_VERSION = '0.14.1.1';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
   document.getElementById('appVer').textContent = 'v' + APP_VERSION;
   const UNITS = {
     hour:  { label: '時', long: '時間', per: '1時間' },
@@ -1546,15 +1553,13 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     else { const first = all.filter(o => !o.L.tbd).sort((a, b) => a.L.makeLatest - b.L.makeLatest)[0]; mon = mondayOf(first ? first.L.makeLatest : new Date()); }
     const days = [0, 1, 2, 3, 4, 5].map(i => addDays(mon, i));
     document.getElementById('boardRange').textContent = `${mon.getFullYear()}/${mdw(days[0])} 〜 ${mdw(days[5])}`;
-    const anyOn = state.lines.some(l => hl[l.id]);
-    const showPlace = view === 'all' && groups.length > 1;
     const card = ({ p, L }) => { const e = lotErr(L, p), ex = lotExpiry(L, p), placed = !!lotDay(L);
       return `<div class="lotcard${L.waste > 0 ? ' waste' : ''}${e ? ' err' : ''}${L.tbd ? ' tbd' : ''}${boardSel === L.key ? ' sel' : ''}" data-lot="${esc(L.key)}" tabindex="0" style="background:${matColor(p.m)};color:${inkFor(matColor(p.m))}"
         title="${esc(`${p.g.name}　${p.m.code} ${p.m.name} ${lotLabel(L)}\n` + (L.tbd ? `生産開始が未定の作業の分（${L.jobs.map(x => lineName(x.j.lineId) + ' ' + x.p.code).join('、')}）` :
           `作成する時間帯：${L.makeEarliest ? fmtSpan(L.makeEarliest, L.makeLatest) : fmtDT(L.makeLatest) + ' までに'}\n使用：${fmtSpan(L.firstD, L.lastD)}（${L.jobs.map(x => lineName(x.j.lineId) + ' ' + x.p.code).join('、')}）`) +
           `\n使用量：${fmtQty(L.used, p.m)}` + (placed ? `\n使用期限：${ex ? mdw(ex) : 'なし'}（作成日＋静置＋使用期限）` : '') + (e ? `\n⚠ ${e.msg}` : ''))}">
-        <b>${e || L.waste > 0 ? '⚠ ' : ''}${esc(p.m.name || p.m.code)} ${lotLabel(L)}</b>
-        <span>${L.tbd ? '生産開始が未定' : `〜${fmtShort(L.makeLatest)}まで`}</span>${placed ? `<span class="lc-exp">${ex ? `期限 ${mdw(ex)}` : '期限なし'}</span>` : ''}${e ? `<span class="lc-err">${e.kind === 'late' ? '作成日が遅すぎます' : '作成日が早すぎます'}</span>` : ''}${anyOn ? `<span class="lc-place">${lotLines(L).map(id => esc(lineName(id))).join('・')}</span>` : showPlace ? `<span class="lc-place">${esc(p.g.name)}</span>` : ''}</div>`; };
+        <div class="lc-head"><b>${e || L.waste > 0 ? '⚠ ' : ''}${esc(p.m.name || p.m.code)}</b><span class="lc-no">${lotLabel(L)}</span></div>
+        <div class="lc-row"><span class="lc-k">作成</span><span class="lc-v">${L.tbd ? '開始が未定' : `〜${fmtShort(L.makeLatest)}`}</span></div>${placed ? `<div class="lc-row"><span class="lc-k">期限</span><span class="lc-v">${ex ? mdw(ex) : 'なし'}</span></div>` : ''}${e ? `<span class="lc-err">${e.kind === 'late' ? '作成日が遅すぎます' : '作成日が早すぎます'}</span>` : ''}</div>`; };   // ライン名・作成場所はカードに出さない（詳細のツールチップには出す。v0.14.1.1）
     const mats = [...new Map(all.map(o => [o.p.m.code, o.p.m])).values()];
     document.getElementById('boardLegend').innerHTML = mats.map(m => `<span><i style="background:${matColor(m)}"></i>${esc(m.code)} ${esc(m.name)}</span>`).join('') +
       (all.some(o => o.L.waste > 0) ? '<span><i style="background:transparent;box-shadow:inset 0 0 0 2px var(--critical)"></i>⚠ 廃棄が出るロット</span>' : '');
