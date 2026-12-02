@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="0.10.0.0">
+<meta name="version" content="0.11.0.0">
 <title>生産スケジュール</title>
 <style>
 /* ---- Material Design 3 風トークン ---- */
@@ -270,6 +270,22 @@ input.need::placeholder{color:var(--critical)}
 .gridline{stroke:var(--grid);stroke-width:1}
 .gmajor{stroke:var(--outline);stroke-width:1;opacity:.5}
 .g-lane{fill:var(--surface-2)}
+#gantt,.jtray{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.g-hit{cursor:grab}
+.g-hit.g-dragging{opacity:.3}
+.g-prev{fill:none;stroke:var(--text-primary);stroke-width:2;stroke-dasharray:6 4;pointer-events:none}
+.g-prev-fill{opacity:.55;pointer-events:none}
+.jtray-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:4px 0 6px}
+.jtray-head .count{font-size:12px;color:var(--text-secondary);background:var(--surface-2);border-radius:8px;padding:2px 8px}
+.jtray-head .sub2{font-size:12px;color:var(--text-secondary)}
+.jtray{display:flex;flex-wrap:wrap;gap:8px;min-height:62px;padding:8px;margin-bottom:10px;border:2px dashed var(--border);border-radius:12px;align-content:flex-start;transition:background .12s,box-shadow .12s}
+.jtray.over{background:var(--accent-bg);box-shadow:inset 0 0 0 2px var(--primary)}
+.jtray .tray-empty{color:var(--text-muted);font-size:12px;align-self:center}
+.jcard{display:flex;flex-direction:column;gap:1px;min-width:120px;padding:8px 12px;border-radius:10px;box-shadow:var(--e1);cursor:grab;line-height:1.35;border:2px solid transparent}
+.jcard b{font-size:14px;font-weight:600}
+.jcard span{font-size:12px;opacity:.9}
+.jcard.g-dragging{opacity:.3}
+.jghost{position:fixed;z-index:60;pointer-events:none;opacity:.92;box-shadow:var(--e2)}
 .g-bar{fill:var(--series-1)}
 .g-hit:hover .g-bar{filter:brightness(.88)}
 .g-ov{fill:url(#hatch);stroke:var(--critical);stroke-width:2}
@@ -468,6 +484,8 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     </div>
     <div id="alerts"></div>
     <div class="legend"><span class="grange" id="gRange"></span><span style="flex:1"></span><span id="prodLegend" class="plegend"></span><span><i style="background:var(--critical)"></i>⚠ 同一ラインで時間帯が重複</span><span><b style="color:var(--text-primary)">▼</b> 補充タイミング</span></div>
+    <div class="jtray-head"><b>開始未定の作業</b><span class="count" id="jobTrayCount"></span><span class="sub2">カードをガントのラインに置くと、その位置が開始時刻になります（10分刻み）。ガントのバーは左右で時刻、上下でラインを変えられ、ここへ戻すと未定に戻ります。</span></div>
+    <div class="jtray" id="jobTray"></div>
     <div class="gantt chart" id="gantt"></div>
     <div class="divider"></div>
     <div class="tablewrap">
@@ -484,6 +502,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
       <li>▼補充タイミングは、マスターの「補充間隔」ぶん稼働するごとに表示します（ラインは止めず、終了時刻にも影響しません）。</li>
       <li>作業はラインごとの「このラインに作業を追加」で追加します（下の「作業を追加」は最も早く空くラインに追加）。<b>開始は「未定」</b>で入り、「未定」を押すとそのラインの最後の作業の終了時刻が入ります（✕で未定に戻せます）。</li>
       <li>開始が未定の作業は、所要時間だけを表示し、ガント・重複・補充には含めません（材料作成計画では「#未定」のロットとして数えます）。</li>
+      <li><b>ガントで直接動かせます</b>：「開始未定の作業」のカードをガントのラインに置くと、その位置が開始時刻になります。ガントのバーは左右にスライドで開始時刻、上下で別のラインへ移せ、カード置き場へ戻すと開始が未定に戻ります。時刻は10分刻みで、重なっても置けます（赤で表示）。タブレットでは長押ししてから動かします。</li>
     </ul></div>
   </section>
   </div>
@@ -574,7 +593,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
 
 <script>
 (() => {
-  const APP_VERSION = '0.10.0.0';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
+  const APP_VERSION = '0.11.0.0';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
   document.getElementById('appVer').textContent = 'v' + APP_VERSION;
   const UNITS = {
     hour:  { label: '時', long: '時間', per: '1時間' },
@@ -1530,6 +1549,11 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
   const mdw = d => `${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]})`;
   function ganttWindow(vj){
     const sc = state.gScale || 'fit';
+    if (!vj.length){                                         // 開始の決まった作業が無い（未定の作業を置くために空のガントを出す）
+      const a = state.gAnchor && sc !== 'fit' ? new Date(state.gAnchor + 'T00:00') : new Date(); a.setHours(0,0,0,0);
+      if (sc === 'day') { const mon = addDays(a, -((a.getDay() + 6) % 7)); return [mon, addDays(mon, 6)]; }
+      return [a, addDays(a, 1)];
+    }
     if (sc === 'fit'){
       const t0 = new Date(Math.min(...vj.map(x => x.s))); t0.setMinutes(0,0,0); t0.setHours(t0.getHours() - 1);
       const t1 = new Date(Math.ceil(Math.max(...vj.map(x => x.e)) / 3600e3) * 3600e3 + 3600e3);
@@ -1584,7 +1608,8 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     document.querySelectorAll('#gScaleSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.gs === sc));
     document.querySelectorAll('[data-gnav]').forEach(b => b.disabled = sc === 'fit');
     const vjAll = jobs.filter(x => x.valid);
-    if (!vjAll.length){ host.innerHTML = ''; document.getElementById('gRange').textContent = ''; return; }
+    renderJobTray(jobs);
+    if (!vjAll.length && !jobs.some(x => x.tbd && x.ready)){ host.innerHTML = ''; document.getElementById('gRange').textContent = ''; gGeo = null; return; }
     const [t0, t1] = ganttWindow(vjAll);
     document.getElementById('gRange').textContent = rangeLabel(t0, t1);
     const vj = vjAll.filter(x => x.e > t0 && x.s < t1);
@@ -1623,6 +1648,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     });
     s += '</g></svg>';
     host.innerHTML = s;
+    gGeo = { t0: +t0, t1: +t1, W, H, padL, padR, padT, laneH, jobs: new Map(jobs.map(v => [v.j.id, v])) };
     const tip = document.getElementById('tip');
     host.querySelectorAll('.g-hit').forEach(g => {
       g.addEventListener('mousemove', ev => {
@@ -1650,6 +1676,107 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
       g.addEventListener('click', ev => g.dispatchEvent(new MouseEvent('mousemove', { clientX: ev.clientX, clientY: ev.clientY })));   // タブレット：タップで表示
     });
   }
+
+  // ================= ガントでの作業の移動（v0.11.0.0） =================
+  // ・ガントのバー：左右にスライドで開始時刻、上下でライン。置き場（#jobTray）へ落とすと開始を未定に戻す
+  // ・置き場のカード（開始未定で、品番と流動mがそろった作業）：ガントのラインに落とすと、落とした位置が開始時刻
+  // ・時刻は10分刻み。重なっても置ける（重複は今までどおり赤で知らせる）
+  // ・マウスは4px動かすとドラッグ開始。指は長押し（0.3秒）でドラッグ開始、それより前に動かしたらスクロール
+  let gGeo = null;              // 直前に描いたガントの寸法（renderGantt で更新）
+  let gDrag = null, gClickBlock = 0;
+  const G_SNAP = 10 * 60e3;
+  function renderJobTray(jobs){
+    const list = jobs.filter(x => x.tbd && x.ready), ng = jobs.filter(x => x.tbd && !x.ready).length;
+    document.getElementById('jobTrayCount').textContent = `${list.length} 件`;
+    document.getElementById('jobTray').innerHTML = (list.length ? list.map(x => { const c = colorOf(x.p);
+      return `<div class="jcard" data-jid="${esc(x.j.id)}" style="background:${c};color:${inkFor(c)}" title="${esc(`${lineName(x.j.lineId)}　${x.p.code} ${x.p.name}\n流動 ${fmt(x.rate.meters)} m ／ 所要 ${fmt(x.min)} 分`)}"><b>${esc(x.p.code)}</b><span>${esc(lineName(x.j.lineId))}・${fmtDur(x.min)}</span></div>`; }).join('')
+      : '<span class="tray-empty">開始が未定の作業はありません（ガントのバーをここに置くと未定に戻せます）</span>') +
+      (ng ? `<span class="tray-empty">ほかに品番・流動mが未入力の作業が ${ng} 件（作業一覧で入力すると、ここに出ます）</span>` : '');
+  }
+  function gTarget(cx, cy){
+    const tray = document.getElementById('jobTray'), tr = tray.getBoundingClientRect();
+    if (cx >= tr.left && cx <= tr.right && cy >= tr.top && cy <= tr.bottom) return { tray: true };
+    const svg = document.querySelector('#gantt svg'); if (!svg || !gGeo) return null;
+    const r = svg.getBoundingClientRect(), k = r.width / gGeo.W, px = (cx - r.left) / k, py = (cy - r.top) / k;
+    if (px < gGeo.padL - 40 || px > gGeo.W || py < gGeo.padT - 40 || py > gGeo.H + 20) return null;
+    const li = Math.max(0, Math.min(state.lines.length - 1, Math.floor((py - gGeo.padT) / gGeo.laneH)));
+    return { li, px, k, msPerPx: (gGeo.t1 - gGeo.t0) / (gGeo.W - gGeo.padL - gGeo.padR) };
+  }
+  const gSnap = t => Math.round(t / G_SNAP) * G_SNAP;
+  function gStart(){
+    const d = gDrag; d.on = true;
+    document.getElementById('tip').style.display = 'none';
+    d.el.classList.add('g-dragging');
+    if (d.kind === 'card') {
+      const r = d.el.getBoundingClientRect(), g = d.el.cloneNode(true);
+      g.classList.remove('g-dragging'); g.classList.add('jghost'); g.style.left = r.left + 'px'; g.style.top = r.top + 'px';
+      document.body.appendChild(g); Object.assign(d, { ghost: g, dx: d.x0 - r.left, dy: d.y0 - r.top });
+    }
+    if (d.touch && navigator.vibrate) try { navigator.vibrate(15); } catch(_) {}
+    gMove();
+  }
+  function gMove(){
+    const d = gDrag, x = gGeo && gGeo.jobs.get(d.id); if (!x) return;
+    if (d.ghost) { d.ghost.style.left = (d.x - d.dx) + 'px'; d.ghost.style.top = (d.y - d.dy) + 'px'; }
+    const t = gTarget(d.x, d.y), tip = document.getElementById('tip'), svg = document.querySelector('#gantt svg');
+    document.getElementById('jobTray').classList.toggle('over', !!(t && t.tray && d.kind === 'bar'));
+    let pv = svg && svg.querySelector('.g-prev-grp');
+    d.drop = null;
+    if (t && !t.tray) {
+      const dur = x.min * 60e3;
+      const st = d.kind === 'bar' ? gSnap(+x.s + (d.x - d.x0) / t.k * t.msPerPx) : gSnap(gGeo.t0 + (t.px - gGeo.padL) * t.msPerPx);
+      const line = state.lines[t.li];
+      d.drop = { start: st, lineId: line.id };
+      const X = v => gGeo.padL + (gGeo.W - gGeo.padL - gGeo.padR) * ((v - gGeo.t0) / (gGeo.t1 - gGeo.t0));
+      const bx = X(st), bw = Math.max(4, X(st + dur) - bx), by = gGeo.padT + t.li * gGeo.laneH + 26, bh = gGeo.laneH - 36;
+      if (!pv) { pv = document.createElementNS('http://www.w3.org/2000/svg', 'g'); pv.setAttribute('class', 'g-prev-grp'); svg.appendChild(pv); }
+      pv.innerHTML = `<rect class="g-prev-fill" x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="6" style="fill:${colorOf(x.p)}"/><rect class="g-prev" x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="6"/>`;
+      tip.innerHTML = `<b>${esc(line.name)}　${esc(x.p.code)}</b>${fmtSpan(new Date(st), new Date(st + dur))}`;
+    } else {
+      if (pv) pv.remove();
+      if (t && t.tray && d.kind === 'bar') { d.drop = { tray: true }; tip.innerHTML = '<b>開始を未定に戻す</b>'; }
+      else tip.innerHTML = '<b>ここには置けません</b>';
+    }
+    tip.style.display = 'block';
+    tip.style.left = d.x + 16 + window.scrollX + 'px'; tip.style.top = d.y + 18 + window.scrollY + 'px';
+    if (d.touch) { if (d.y < 70) window.scrollBy(0, -14); else if (d.y > window.innerHeight - 70) window.scrollBy(0, 14); }
+  }
+  function gEnd(apply){
+    const d = gDrag; if (!d) return; gDrag = null;
+    clearTimeout(d.timer);
+    if (d.ghost) d.ghost.remove();
+    if (!d.on) return;
+    gClickBlock = Date.now();
+    document.getElementById('tip').style.display = 'none';
+    document.getElementById('jobTray').classList.remove('over');
+    const j = state.schedule.find(v => v.id === d.id);
+    if (apply && j && d.drop) {
+      if (d.drop.tray) j.start = '';
+      else { j.start = toLocalInput(new Date(d.drop.start)); j.lineId = d.drop.lineId; }
+      save();
+    }
+    render();
+  }
+  document.addEventListener('pointerdown', e => {
+    if (gDrag || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const bar = e.target.closest('#gantt .g-hit'), card = !bar && e.target.closest('#jobTray .jcard');
+    if (!bar && !card) return;
+    if (e.pointerType === 'mouse') e.preventDefault();          // 文字の選択を始めない
+    gDrag = { kind: bar ? 'bar' : 'card', id: bar ? bar.dataset.id : card.dataset.jid, el: bar || card, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, on: false, touch: e.pointerType !== 'mouse' };
+    if (gDrag.touch) gDrag.timer = setTimeout(() => { if (gDrag && !gDrag.on) gStart(); }, 300);
+  });
+  document.addEventListener('pointermove', e => {
+    const d = gDrag; if (!d) return;
+    d.x = e.clientX; d.y = e.clientY;
+    if (!d.on) { if (Math.hypot(d.x - d.x0, d.y - d.y0) > (d.touch ? 8 : 4)) { if (d.touch) gEnd(false); else gStart(); } return; }
+    gMove();
+  });
+  document.addEventListener('pointerup', () => { if (gDrag) gEnd(true); });
+  document.addEventListener('pointercancel', () => { if (gDrag) gEnd(false); });
+  document.addEventListener('touchmove', e => { if (gDrag && gDrag.on) e.preventDefault(); }, { passive: false });   // ドラッグ中は画面をスクロールしない
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && gDrag) gEnd(false); });
+  document.addEventListener('click', e => { if (Date.now() - gClickBlock < 400) { e.stopPropagation(); e.preventDefault(); } }, true);   // ドラッグの後のクリック（詳細表示）を起こさない
+  document.addEventListener('contextmenu', e => { if (isTouch() && e.target.closest('#gantt .g-hit,#jobTray .jcard')) e.preventDefault(); });
 
   // ガントの詳細（tip）：ほかの所に触れたら閉じる（タップで開いたとき用）
   document.addEventListener('pointerdown', e => { if (!e.target.closest('.g-hit,.g-rf')) document.getElementById('tip').style.display = 'none'; });
