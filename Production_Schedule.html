@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="0.9.0.0">
+<meta name="version" content="0.10.0.0">
 <title>生産スケジュール</title>
 <style>
 /* ---- Material Design 3 風トークン ---- */
@@ -135,6 +135,45 @@ svg.i{width:18px;height:18px;fill:currentColor;flex:none}
 .wrap.wide #sched .tbd-btn{height:38px;min-width:150px;max-width:184px;font-size:14px}
 .wrap.wide #schedCard .row-actions .btn{height:44px;font-size:15px}
 .wrap.wide #schedCard .hint{font-size:13px}
+
+/* タブレット（指で操作する端末。html.touch）：押しやすい大きさ（44px 以上）・入力欄は 16px（iPad で拡大されないように）（v0.10.0.0） */
+.touch .btn{height:44px}
+.touch .btn.sm,.touch .wrap.wide #sched .btn.sm{height:44px;font-size:14px}
+.touch .icon-btn{width:44px;height:44px;border-radius:22px}
+.touch .seg{height:44px}
+.touch .seg button{padding:0 18px}
+.touch input,.touch select,.touch .wrap.wide #sched input,.touch .wrap.wide #sched select{height:44px;font-size:16px}
+.touch .chip,.touch .wrap.wide #schedCard .chip{height:48px}
+.touch .chip input{height:42px;font-size:16px}
+.touch .chip button{width:40px;height:40px;border-radius:20px}
+.touch .chip.ltog,.touch .chip.add{padding:0 16px}
+.touch .swatch{width:40px;height:40px}
+.touch .wrap.wide #sched .tbd-btn{height:44px}
+.touch .wrap.wide #sched tbody tr:not(.lgroup):not(.lempty){height:72px}
+.touch table:not(#sched) tbody td{padding-top:8px;padding-bottom:8px}
+.touch .lotcard{padding:10px 12px;-webkit-touch-callout:none;-webkit-user-select:none}
+.touch .lotcard b{font-size:14px}
+.touch .lotcard span{font-size:12px}
+.touch .tray .lotcard{width:170px}
+.touch .lotcard:hover{box-shadow:var(--e1);filter:none}
+.touch .wrap{padding:16px 12px}
+.touch .wrap.wide #schedCard{padding:16px 14px}
+.touch #sched th,.touch #sched td{padding:6px 4px}
+.touch #sched th:first-child,.touch #sched td:first-child{padding-left:8px}
+.touch #sched select{max-width:94px}
+.touch #sched select[data-jf=code]{max-width:136px}   /* 長い品番名は欄の幅で切れる（選ぶときの一覧では全部見える） */
+.touch .rail{width:80px}
+.touch .rail a{width:76px;font-size:11px}
+.touch .wrap.wide #sched td.when{min-width:108px}
+.touch .wrap.wide #sched input[type=number]{width:64px}
+.touch .wrap.wide #sched th{font-size:12px}
+.touch .wrap.wide #sched .mat-cell{min-width:84px}
+.touch .wrap.wide #sched input[type=datetime-local]{max-width:176px}
+.lotghost{position:fixed;z-index:60;pointer-events:none;opacity:.9;box-shadow:var(--e2);transform:scale(1.04)}
+.appbar .devbtn{height:32px;padding:0 12px;font-size:12px}
+.touch .appbar .devbtn{height:44px}
+.selinfo{margin:0 0 12px}
+.selinfo .infobox{white-space:normal}
 
 /* 狭い画面：レールを下部のナビゲーションバーにする */
 @media (max-width: 720px){
@@ -394,6 +433,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     <p class="sub">所要時間 ＝ 流動メーター数（作業ごと） ÷ 1分当たりメーター数（品番ごと）　／　ライン別の時間帯・重複・補充タイミングを確認</p>
   </div>
   <div class="spacer"></div>
+  <button class="btn text devbtn" id="deviceBtn" title="表示を切り替え：自動（端末から判定）→ PC → タブレット"></button>
   <span class="ver" id="appVer" title="バージョン（メジャー.マイナー.ビルド.リビジョン）"></span>
   <button class="icon-btn" id="themeBtn" title="ライト／ダーク切替" aria-label="ライト／ダーク切替"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 16V5a7 7 0 0 1 0 14z"/></svg></button>
 </div></header>
@@ -462,6 +502,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     </div>
     <div class="lines-edit board-lines" id="halfLines"></div>
     <div id="boardAlerts"></div>
+    <div id="boardSelInfo" class="selinfo"></div>
     <div class="legend" id="boardLegend"></div>
     <div class="board" id="board"></div>
     <div class="tray-head"><b>置き場（未配置）</b><span class="count" id="trayCount"></span><span style="flex:1"></span><button class="btn text danger sm" id="boardReset" title="表示中の場所のロットを、すべて置き場に戻します">すべて置き場に戻す</button></div>
@@ -533,7 +574,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
 
 <script>
 (() => {
-  const APP_VERSION = '0.9.0.0';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
+  const APP_VERSION = '0.10.0.0';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
   document.getElementById('appVer').textContent = 'v' + APP_VERSION;
   const UNITS = {
     hour:  { label: '時', long: '時間', per: '1時間' },
@@ -706,11 +747,11 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
       <td><label class="swatch" style="background:${colorOf(r.p)}" title="クリックで色を変更"><input type="color" data-f="color" value="${esc(colorOf(r.p))}" aria-label="ガントの色"></label></td>
       <td><input type="text" data-f="code" value="${esc(r.p.code)}" style="min-width:80px"></td>
       <td><input type="text" data-f="name" value="${esc(r.p.name)}" style="min-width:200px"></td>
-      <td class="num"><input type="number" data-f="mpm" min="0" step="any" class="${Number(r.p.mpm) > 0 ? '' : 'need'}" value="${esc(r.p.mpm ?? '')}" placeholder="必須"></td>
-      <td class="num"><input type="number" data-f="refill" min="0" step="any" value="${esc(r.p.refill ?? 0)}" title="0＝補充なし"></td>
+      <td class="num"><input type="number" inputmode="decimal" data-f="mpm" min="0" step="any" class="${Number(r.p.mpm) > 0 ? '' : 'need'}" value="${esc(r.p.mpm ?? '')}" placeholder="必須"></td>
+      <td class="num"><input type="number" inputmode="decimal" data-f="refill" min="0" step="any" value="${esc(r.p.refill ?? 0)}" title="0＝補充なし"></td>
       <td><select data-f="refillUnit">${Object.entries(REFILL_UNITS).map(([k,v])=>`<option value="${k}" ${k===(r.p.refillUnit||'hour')?'selected':''}>${v}</option>`).join('')}</select></td>
       <td><select data-f="matCode"><option value="" ${r.p.matCode ? '' : 'selected'}>（なし）</option>${(r.p.matCode && !materialByCode(r.p.matCode)) ? `<option value="${esc(r.p.matCode)}" selected>${esc(r.p.matCode)}（未登録）</option>` : ''}${state.materials.map(m => `<option value="${esc(m.code)}" ${m.code === r.p.matCode ? 'selected' : ''}>${esc(m.code)}　${esc(m.name)}</option>`).join('')}</select></td>
-      <td class="num">${r.p.matCode ? `<input type="number" data-f="usage" min="0" step="any" class="${Number(r.p.usage) > 0 ? '' : 'need'}" value="${esc(r.p.usage ?? '')}" placeholder="必須"><span class="unit">kg/m</span>` : '<span class="ro">—</span>'}</td>
+      <td class="num">${r.p.matCode ? `<input type="number" inputmode="decimal" data-f="usage" min="0" step="any" class="${Number(r.p.usage) > 0 ? '' : 'need'}" value="${esc(r.p.usage ?? '')}" placeholder="必須"><span class="unit">kg/m</span>` : '<span class="ro">—</span>'}</td>
       <td><button class="icon-btn danger" data-del="${i}" title="削除" aria-label="削除">${icon('del')}</button></td></tr>`).join('');
     t.tFoot.innerHTML = '';
     document.getElementById('prodCount').textContent = `${state.products.length} 品番`;
@@ -824,11 +865,11 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
       <td><input type="text" data-f="code" value="${esc(m.code)}" style="min-width:80px"></td>
       <td><input type="text" data-f="name" value="${esc(m.name)}" style="min-width:160px"></td>
       <td><select data-f="unit">${MAT_UNITS.map(u => `<option value="${u}" ${u === (m.unit || 'kg') ? 'selected' : ''}>${u}</option>`).join('')}</select></td>
-      <td class="num"><input type="number" data-f="lotSize" min="0" step="any" class="${Number(m.lotSize) > 0 ? '' : 'need'}" value="${esc(m.lotSize ?? '')}" placeholder="必須"></td>
+      <td class="num"><input type="number" inputmode="decimal" data-f="lotSize" min="0" step="any" class="${Number(m.lotSize) > 0 ? '' : 'need'}" value="${esc(m.lotSize ?? '')}" placeholder="必須"></td>
       <td class="num">${m.restUnit === 'none' || !m.restUnit ? '<input type="number" disabled placeholder="—" title="静置なし">'
-        : `<input type="number" data-f="rest" min="0" step="any" class="${Number(m.rest) > 0 ? '' : 'need'}" value="${esc(Number(m.rest) > 0 ? m.rest : '')}" placeholder="必須">`}</td>
+        : `<input type="number" inputmode="decimal" data-f="rest" min="0" step="any" class="${Number(m.rest) > 0 ? '' : 'need'}" value="${esc(Number(m.rest) > 0 ? m.rest : '')}" placeholder="必須">`}</td>
       <td>${restSel(m.restUnit)}</td>
-      <td class="num"><input type="number" data-f="shelf" min="0" step="any" value="${esc(m.shelf ?? 0)}" title="0＝期限なし"><span class="unit">日</span></td>
+      <td class="num"><input type="number" inputmode="decimal" data-f="shelf" min="0" step="any" value="${esc(m.shelf ?? 0)}" title="0＝期限なし"><span class="unit">日</span></td>
       <td class="mat-cell">${users.length ? esc(users.join('、')) : '<span class="ro">—</span>'}</td>
       <td><button class="icon-btn danger" data-del="${i}" title="${users.length ? '品番で使用中のため削除できません' : '削除'}" aria-label="削除" ${users.length ? 'disabled' : ''}>${icon('del')}</button></td></tr>`;
     }).join('') : `<tr><td colspan="10" class="empty">材料が登録されていません。「材料を追加」から登録してください</td></tr>`;
@@ -912,6 +953,28 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     try { localStorage.setItem(THEME_KEY, root.dataset.theme); } catch(e) {}
   });
   try { const th = localStorage.getItem(THEME_KEY); if (th) document.documentElement.dataset.theme = th; } catch(e) {}
+
+  // 端末（PC／タブレット）：指で操作する端末（主な入力が指＝pointer: coarse）ならタブレット用の表示（html.touch）。
+  // 判定を外したときのため、アプリバーのボタンで「自動 → PC → タブレット」と切り替えられる（端末ごとに保存。state には入れない）
+  const DEVICE_KEY = 'product-leadtime-dashboard-v2-device';
+  const DEVICE_LABEL = { auto: '自動', pc: 'PC', tablet: 'タブレット' };
+  const coarseMq = matchMedia('(pointer: coarse)');
+  const devicePref = () => { try { const v = localStorage.getItem(DEVICE_KEY); return DEVICE_LABEL[v] ? v : 'auto'; } catch(e) { return 'auto'; } };
+  const isTouch = () => document.documentElement.classList.contains('touch');
+  function applyDevice(){
+    const pref = devicePref(), t = pref === 'tablet' || (pref === 'auto' && coarseMq.matches);
+    const was = isTouch();
+    document.documentElement.classList.toggle('touch', t);
+    document.getElementById('deviceBtn').textContent = `表示：${DEVICE_LABEL[pref]}${pref === 'auto' ? `（${t ? 'タブレット' : 'PC'}）` : ''}`;
+    return was !== t;
+  }
+  applyDevice();
+  document.getElementById('deviceBtn').addEventListener('click', () => {
+    const order = ['auto', 'pc', 'tablet'], next = order[(order.indexOf(devicePref()) + 1) % order.length];
+    try { localStorage.setItem(DEVICE_KEY, next); } catch(e) {}
+    applyDevice(); boardSel = null; render();
+  });
+  coarseMq.addEventListener && coarseMq.addEventListener('change', () => { if (applyDevice()) render(); });
 
   // ================= ライン別スケジュール =================
   const WD = ['日','月','火','水','木','金','土'];
@@ -1214,7 +1277,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     const anyOn = state.lines.some(l => hl[l.id]);
     const showPlace = view === 'all' && groups.length > 1;
     const card = ({ p, L }) => { const e = lotErr(L, p), ex = lotExpiry(L, p), placed = !!lotDay(L);
-      return `<div class="lotcard${L.waste > 0 ? ' waste' : ''}${e ? ' err' : ''}${L.tbd ? ' tbd' : ''}${boardSel === L.key ? ' sel' : ''}" draggable="true" data-lot="${esc(L.key)}" tabindex="0" style="background:${matColor(p.m)};color:${inkFor(matColor(p.m))}"
+      return `<div class="lotcard${L.waste > 0 ? ' waste' : ''}${e ? ' err' : ''}${L.tbd ? ' tbd' : ''}${boardSel === L.key ? ' sel' : ''}" draggable="${isTouch() ? 'false' : 'true'}" data-lot="${esc(L.key)}" tabindex="0" style="background:${matColor(p.m)};color:${inkFor(matColor(p.m))}"
         title="${esc(`${p.g.name}　${p.m.code} ${p.m.name} ${lotLabel(L)}\n` + (L.tbd ? `生産開始が未定の作業の分（${L.jobs.map(x => lineName(x.j.lineId) + ' ' + x.p.code).join('、')}）` :
           `作成する時間帯：${L.makeEarliest ? fmtSpan(L.makeEarliest, L.makeLatest) : fmtDT(L.makeLatest) + ' までに'}\n使用：${fmtSpan(L.firstD, L.lastD)}（${L.jobs.map(x => lineName(x.j.lineId) + ' ' + x.p.code).join('、')}）`) +
           `\n使用量：${fmtQty(L.used, p.m)}` + (placed ? `\n使用期限：${ex ? mdw(ex) : 'なし'}（作成日＋静置＋使用期限）` : '') + (e ? `\n⚠ ${e.msg}` : ''))}">
@@ -1260,6 +1323,9 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     document.getElementById('tray').innerHTML = tray.length ? tray.map(card).join('') : `<span class="tray-empty">${all.length ? 'すべて配置済みです' : '表示する場所にロットがありません'}</span>`;
     const weekKeys = days.map(ymd), placed = all.filter(o => lotDay(o.L)), other = placed.filter(o => !weekKeys.includes(lotDay(o.L))).length;
     document.getElementById('trayCount').textContent = `${tray.length} ロット`;
+    // タブレット：カードをタップで選んだとき、マウスを乗せたときの説明（title）を上に表示する
+    const selO = isTouch() && boardSel ? all.find(o => o.L.key === boardSel) : null, selC = selO && document.getElementById('matBoardCard').querySelector(`.lotcard[data-lot="${CSS.escape(boardSel)}"]`);
+    document.getElementById('boardSelInfo').innerHTML = selC ? `<div class="infobox">${icon('today')}<div>${esc(selC.title).replace(/\n/g, '<br>')}<br><span class="sub2">置きたい日の枠（または置き場）をタップすると移せます。カードを長押しして指でドラッグもできます。</span></div></div>` : '';
     document.getElementById('boardCount').textContent = `配置 ${placed.length} ／ ${all.length} ロット${other ? `（ほかの週に ${other}）` : ''}`;
   }
   // ロットを日・枠（day が空文字＝置き場）の idx 番目に移す。枠はロットのラインの設定に合わせて読み替える
@@ -1319,6 +1385,44 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     const z = e.target.closest('.dropzone');
     if (z && boardSel) moveLot(boardSel, z.dataset.day, z.dataset.half);   // 選んだカードを枠の最後へ
   });
+  // タブレット：カードを長押し（0.3秒）して指でドラッグ。長押しの前に指が動いたら、ふつうのスクロールにする
+  let tDrag = null;
+  const tEnd = () => { if (!tDrag) return; clearTimeout(tDrag.timer); if (tDrag.ghost) tDrag.ghost.remove();
+    boardCard.querySelectorAll('.dragging,.over').forEach(el => el.classList.remove('dragging', 'over')); tDrag = null; };
+  const tZone = (x, y) => { const el = document.elementFromPoint(x, y); return el && boardCard.contains(el) ? el.closest('.dropzone') : null; };
+  boardCard.addEventListener('touchstart', e => {
+    const c = e.target.closest('.lotcard'); if (!c || e.touches.length > 1 || !isTouch()) return;
+    const t = e.touches[0];
+    tDrag = { c, key: c.dataset.lot, x: t.clientX, y: t.clientY, on: false, timer: setTimeout(() => {
+      if (!tDrag) return;
+      const r = c.getBoundingClientRect(), g = c.cloneNode(true);
+      g.classList.add('lotghost'); g.style.width = r.width + 'px'; g.style.left = r.left + 'px'; g.style.top = r.top + 'px';
+      document.body.appendChild(g); c.classList.add('dragging');
+      Object.assign(tDrag, { on: true, ghost: g, dx: tDrag.x - r.left, dy: tDrag.y - r.top });
+      if (navigator.vibrate) try { navigator.vibrate(15); } catch(_) {}
+    }, 300) };
+  }, { passive: true });
+  boardCard.addEventListener('touchmove', e => {
+    if (!tDrag) return;
+    const t = e.touches[0];
+    if (!tDrag.on) { if (Math.hypot(t.clientX - tDrag.x, t.clientY - tDrag.y) > 8) tEnd(); return; }
+    e.preventDefault();                                          // ドラッグ中は画面をスクロールしない
+    tDrag.x = t.clientX; tDrag.y = t.clientY;
+    tDrag.ghost.style.left = (t.clientX - tDrag.dx) + 'px'; tDrag.ghost.style.top = (t.clientY - tDrag.dy) + 'px';
+    const z = tZone(t.clientX, t.clientY);
+    boardCard.querySelectorAll('.over').forEach(el => el !== z && el.classList.remove('over')); if (z) z.classList.add('over');
+    if (t.clientY < 70) window.scrollBy(0, -14); else if (t.clientY > window.innerHeight - 70) window.scrollBy(0, 14);   // 端に近づいたらスクロール
+  }, { passive: false });
+  boardCard.addEventListener('touchend', e => {
+    if (!tDrag) return;
+    if (!tDrag.on) { tEnd(); return; }                           // 長押しの前に離した＝タップ（クリックで選ぶ）
+    e.preventDefault();                                          // ドラッグの後にクリック（選ぶ）を起こさない
+    const { key, x, y } = tDrag, z = tZone(x, y);
+    tEnd();
+    if (z) { const i = dropIndex(z, y, key); moveLot(key, z.dataset.day, z.dataset.half, i < 0 ? undefined : i); }
+  });
+  boardCard.addEventListener('touchcancel', tEnd);
+  boardCard.addEventListener('contextmenu', e => { if (isTouch() && e.target.closest('.lotcard')) e.preventDefault(); });   // 長押しのメニューを出さない
   boardCard.addEventListener('keydown', e => {
     const c = e.target.closest('.lotcard'); if (!c) return;
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); c.click(); }
@@ -1532,6 +1636,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
         tip.style.left = left + window.scrollX + 'px'; tip.style.top = ev.clientY + window.scrollY + 14 + 'px';
       });
       g.addEventListener('mouseleave', () => tip.style.display = 'none');
+      g.addEventListener('click', ev => g.dispatchEvent(new MouseEvent('mousemove', { clientX: ev.clientX, clientY: ev.clientY })));   // タブレット：タップで表示
     });
     host.querySelectorAll('.g-rf').forEach(g => {
       g.addEventListener('mousemove', ev => {
@@ -1542,8 +1647,12 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
         tip.style.left = left + window.scrollX + 'px'; tip.style.top = ev.clientY + window.scrollY + 14 + 'px';
       });
       g.addEventListener('mouseleave', () => tip.style.display = 'none');
+      g.addEventListener('click', ev => g.dispatchEvent(new MouseEvent('mousemove', { clientX: ev.clientX, clientY: ev.clientY })));   // タブレット：タップで表示
     });
   }
+
+  // ガントの詳細（tip）：ほかの所に触れたら閉じる（タップで開いたとき用）
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('.g-hit,.g-rf')) document.getElementById('tip').style.display = 'none'; });
 
   // ---- タイムライン表示切替 ----
   document.getElementById('gScaleSeg').addEventListener('click', e => {
