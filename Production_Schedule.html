@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="0.13.0.0">
+<meta name="version" content="0.13.1.0">
 <title>生産スケジュール</title>
 <style>
 /* ---- Material Design 3 風トークン ---- */
@@ -623,7 +623,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
 
 <script>
 (() => {
-  const APP_VERSION = '0.13.0.0';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
+  const APP_VERSION = '0.13.1.0';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
   document.getElementById('appVer').textContent = 'v' + APP_VERSION;
   const UNITS = {
     hour:  { label: '時', long: '時間', per: '1時間' },
@@ -1732,7 +1732,9 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     const vjAll = jobs.filter(x => x.valid);
     renderJobTray(jobs);
     if (!vjAll.length && !jobs.some(x => x.tbd && x.ready)){ host.innerHTML = ''; document.getElementById('gRange').textContent = ''; gGeo = null; return; }
-    const [t0, t1] = ganttWindow(vjAll);
+    let [t0, t1] = ganttWindow(vjAll);
+    if (gPan) { t0 = new Date(+t0 + gPan); t1 = new Date(+t1 + gPan); }   // ドラッグ中に端で時間軸を送った分（v0.13.1.0）
+    gLast = { jobs, overlaps };
     document.getElementById('gRange').textContent = rangeLabel(t0, t1);
     const vj = vjAll.filter(x => x.e > t0 && x.s < t1);
     const spanH = (t1 - t0) / 3600e3;
@@ -1807,6 +1809,10 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
   let gGeo = null;              // 直前に描いたガントの寸法（renderGantt で更新）
   let gDrag = null, gClickBlock = 0;
   const G_SNAP = 10 * 60e3;
+  // ドラッグ中にガントの左右の端（目盛りの範囲の端から30px）へ寄せると、時間軸をその向きに送る（v0.13.1.0）
+  // ・送った量は gPan（ミリ秒）。ドラッグが終わったら 0 に戻す（時・日表示は、置いた作業が見える日へ基準日を移す）
+  let gPan = 0, gLast = null;
+  const G_EDGE = 30;
   function renderJobTray(jobs){
     const list = jobs.filter(x => x.tbd && x.ready), ng = jobs.filter(x => x.tbd && !x.ready).length;
     document.getElementById('jobTrayCount').textContent = `${list.length} 件`;
@@ -1819,14 +1825,15 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     const tray = document.getElementById('jobTray'), tr = tray.getBoundingClientRect();
     if (cx >= tr.left && cx <= tr.right && cy >= tr.top && cy <= tr.bottom) return { tray: true };
     const svg = document.querySelector('#gantt svg'); if (!svg || !gGeo) return null;
-    const r = svg.getBoundingClientRect(), k = r.width / gGeo.W, px = (cx - r.left) / k, py = (cy - r.top) / k;
-    if (px < gGeo.padL - 40 || px > gGeo.W || py < gGeo.padT - 40 || py > gGeo.H + 20) return null;
+    const r = svg.getBoundingClientRect(), k = r.width / gGeo.W, py = (cy - r.top) / k; let px = (cx - r.left) / k;
+    if (py < gGeo.padT - 40 || py > gGeo.H + 20) return null;        // 左右は目盛りの範囲の外でも置ける（端で時間軸を送る）
+    px = Math.max(gGeo.padL, Math.min(gGeo.W - gGeo.padR, px));
     const li = Math.max(0, Math.min(state.lines.length - 1, Math.floor((py - gGeo.padT) / gGeo.laneH)));
     return { li, px, k, msPerPx: (gGeo.t1 - gGeo.t0) / (gGeo.W - gGeo.padL - gGeo.padR) };
   }
   const gSnap = t => Math.round(t / G_SNAP) * G_SNAP;
   function gStart(){
-    const d = gDrag; d.on = true;
+    const d = gDrag; d.on = true; d.pan0 = gPan;
     document.getElementById('tip').style.display = 'none';
     d.el.classList.add('g-dragging');
     if (d.kind === 'card') {
@@ -1844,16 +1851,24 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     document.getElementById('jobTray').classList.toggle('over', !!(t && t.tray && d.kind === 'bar'));
     let pv = svg && svg.querySelector('.g-prev-grp');
     d.drop = null;
+    // 左右の端：時間軸を送る（端に近いほど速く）
+    d.pdir = 0;
+    if (t && !t.tray && svg) {
+      const r = svg.getBoundingClientRect(), k = r.width / gGeo.W, px = (d.x - r.left) / k;
+      const lo = gGeo.padL + G_EDGE, hi = gGeo.W - gGeo.padR - G_EDGE;
+      if (px < lo) { d.pdir = -1; d.pspd = Math.min(1, (lo - px) / G_EDGE); }
+      else if (px > hi) { d.pdir = 1; d.pspd = Math.min(1, (px - hi) / G_EDGE); }
+    }
     if (t && !t.tray) {
       const dur = x.min * 60e3;
-      const st = d.kind === 'bar' ? gSnap(+x.s + (d.x - d.x0) / t.k * t.msPerPx) : gSnap(gGeo.t0 + (t.px - gGeo.padL) * t.msPerPx);
+      const st = d.kind === 'bar' ? gSnap(+x.s + (d.x - d.x0) / t.k * t.msPerPx + (gPan - d.pan0)) : gSnap(gGeo.t0 + (t.px - gGeo.padL) * t.msPerPx);
       const line = state.lines[t.li];
       d.drop = { start: st, lineId: line.id };
       const X = v => gGeo.padL + (gGeo.W - gGeo.padL - gGeo.padR) * ((v - gGeo.t0) / (gGeo.t1 - gGeo.t0));
       const bx = X(st), bw = Math.max(4, X(st + dur) - bx), by = gGeo.padT + t.li * gGeo.laneH + 26, bh = gGeo.laneH - 36;
       if (!pv) { pv = document.createElementNS('http://www.w3.org/2000/svg', 'g'); pv.setAttribute('class', 'g-prev-grp'); svg.appendChild(pv); }
       pv.innerHTML = `<rect class="g-prev-fill" x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="6" style="fill:${colorOf(x.p)}"/><rect class="g-prev" x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="6"/>`;
-      tip.innerHTML = `<b>${esc(line.name)}　${esc(x.p.code)}</b>${fmtSpan(new Date(st), new Date(st + dur))}`;
+      tip.innerHTML = `<b>${esc(line.name)}　${esc(x.p.code)}</b>${fmtSpan(new Date(st), new Date(st + dur))}${d.pdir ? `<br><span class="k">${d.pdir < 0 ? '◀ 前へ送っています' : '次へ送っています ▶'}</span>` : ''}`;
     } else {
       if (pv) pv.remove();
       if (t && t.tray && d.kind === 'bar') { d.drop = { tray: true }; tip.innerHTML = '<b>開始を未定に戻す</b>'; }
@@ -1862,10 +1877,22 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     tip.style.display = 'block';
     tip.style.left = d.x + 16 + window.scrollX + 'px'; tip.style.top = d.y + 18 + window.scrollY + 'px';
     if (d.touch) { if (d.y < 70) window.scrollBy(0, -14); else if (d.y > window.innerHeight - 70) window.scrollBy(0, 14); }
+    if (d.pdir && !d.raf) { d.pt = d.pt || performance.now(); d.raf = setTimeout(gPanStep, 20); }
+  }
+  function gPanStep(){
+    const d = gDrag; if (!d) return;
+    d.raf = 0; if (!d.pdir || !gGeo || !gLast) { d.pt = 0; return; }
+    const ts = performance.now(), dt = Math.min(50, ts - d.pt); d.pt = ts;
+    gPan += d.pdir * (gGeo.t1 - gGeo.t0) * 0.00035 * (0.25 + 0.75 * d.pspd) * dt;   // 1秒で表示幅の 9〜35%
+    renderGantt(gLast.jobs, gLast.overlaps);
+    if (d.kind === 'bar') { const b = document.querySelector(`#gantt .g-hit[data-id="${CSS.escape(d.id)}"]`); if (b) { b.classList.add('g-dragging'); d.el = b; } }
+    gMove();                                                    // 端にいる間は gMove が次のコマを予約する
   }
   function gEnd(apply){
     const d = gDrag; if (!d) return; gDrag = null;
     clearTimeout(d.timer);
+    if (d.raf) clearTimeout(d.raf);
+    const pan = gPan; gPan = 0;
     if (d.ghost) d.ghost.remove();
     if (!d.on) return;
     gClickBlock = Date.now();
@@ -1874,7 +1901,11 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     const j = state.schedule.find(v => v.id === d.id);
     if (apply && j && d.drop) {
       if (d.drop.tray) j.start = '';
-      else { j.start = toLocalInput(new Date(d.drop.start)); j.lineId = d.drop.lineId; }
+      else {
+        j.start = toLocalInput(new Date(d.drop.start)); j.lineId = d.drop.lineId;
+        // 時・日表示で、送った先（元の表示範囲の外）に置いたときは、置いた作業が見えるよう基準日を移す
+        if (pan && state.gScale !== 'fit' && gGeo && (d.drop.start < gGeo.t0 - pan || d.drop.start >= gGeo.t1 - pan)) state.gAnchor = ymd(prodDay(new Date(d.drop.start)));
+      }
       save();
     }
     render();
