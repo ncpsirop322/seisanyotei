@@ -1,7 +1,7 @@
 # CLAUDE.md — 生産スケジュール（Production_Schedule）引継ぎ
 
 > このファイルは Claude Code が作業開始時に読み込む、プロジェクトの引継ぎ資料です。
-> 2026-12-02 時点（アプリ v0.14.1.4）。ここに書いた運用ルールを守って作業してください。
+> 2026-12-08 時点（アプリ v0.15.0.0）。ここに書いた運用ルールを守って作業してください。
 
 ---
 
@@ -48,7 +48,7 @@
   - ビルド：計算や動きが変わる仕様変更・不具合修正
   - リビジョン：見た目・文言・サンプル値など、計算や動きが変わらない修正
   - ある桁を上げたら、右の桁は 0 に戻す
-- 版番号は `Production_Schedule.html` の `const APP_VERSION` と `<meta name="version">` の両方に書く（画面右上に `v0.14.1.4` の形で表示）。
+- 版番号は `Production_Schedule.html` の `const APP_VERSION` と `<meta name="version">` の両方に書く（画面右上に `v0.15.0.0` の形で表示）。
 - 変更ごとに必ず：版番号、`versions/` のコピー3点、`CHANGELOG.md`、`作業ログ.md`、`docs/02_設計仕様.md` を更新する。
 
 ---
@@ -84,7 +84,7 @@ python3 tools/release.py --version 0.8.0.4 --title "○○を△△に" --notes 
 
 ---
 
-## 4. 現在の仕様（v0.14.1.4）
+## 4. 現在の仕様（v0.15.0.0）
 
 詳細は `docs/02_設計仕様.md`。要点：
 
@@ -95,6 +95,7 @@ python3 tools/release.py --version 0.8.0.4 --title "○○を△△に" --notes 
 
 ### 4.2 スケジュール
 - **所要時間（分）＝ 流動メーター数（作業ごと）÷ 1分当たりメーター数（製品マスター）**。終了 ＝ 開始 ＋ 所要時間（24時間連続、稼働時間の制限なし）。**数量は廃止**（v0.8.0.0）。
+- **流せるライン**（v0.15.0.0）：製品マスターで品番ごとにラインのボタン（A・B・C）をON/OFF（`p.lines`、空＝すべて、`canRun()`）。作業一覧の品番の選択欄はそのラインで流せる品番だけ、ラインの選択欄は流せないラインを選べない。ガントのドラッグは流せないラインを薄く覆い、置けない。すでに流せないラインにある作業は状態「ライン」（赤）。CSVに「流せるライン」列（ライン名を「・」区切り）。
 - 重複：同じライン内だけ、厳密な不等号（終了＝次の開始は重複にしない）。補充：開始から補充間隔の倍数（終了ちょうどは含めない）、ラインは止めない。
 - 作業の**開始は「未定」にできる**（`start: ''`）。作業を追加すると開始は未定。未定の作業は所要時間のみ表示し、ガント・重複・補充には含めない。「未定」ボタンでそのラインの最後の作業の終了時刻を入れる、✕で未定に戻す。
 - 作業一覧は**ラインごとの見出し**（件数・「このラインに作業を追加」）で区切る。列：状態／ライン／品番（幅は最長の品番に合わせる）／流動m／m/分／開始／所要時間／開始〜終了／材料／削除（補充タイミング列は廃止、▼はガントのみ）。
@@ -117,8 +118,8 @@ python3 tools/release.py --version 0.8.0.4 --title "○○を△△に" --notes 
 
 ### 4.4 データ
 - localStorage キー **`product-leadtime-dashboard-v2`**（v1 は読まない）、テーマは `product-leadtime-dashboard-v1-theme`。
-- `state`：`products[{code,name,mpm,color,refill,refillUnit,matCode,usage}]`、`materials[{code,name,unit,lotSize,rest,restUnit,shelf,color}]`、`lines[{id,name,place}]`、`schedule[{id,lineId,code,meters,start}]`、`gScale`、`gAnchor`、`matView`、`boardWeek`、`lotPlan`、`lotKeyVer`、`lotLost`、`stock[{id,matCode,place,made,qty}]`、`dayStart`、`halfLines`、`matColorFromProduct` ほか旧機能の名残（`settings`、`unit`）。
-- `load()` の移行処理一覧は設計仕様書 §4.2（手順1〜20。18 は `load()` でなく最初の材料計算時に `syncLotPlan()` で行う）。CSV：製品マスター・材料マスターそれぞれ書き出し／読み込み（UTF-8／Shift_JIS、見出しの列名で判定）。
+- `state`：`products[{code,name,mpm,color,refill,refillUnit,matCode,usage,lines}]`、`materials[{code,name,unit,lotSize,rest,restUnit,shelf,color}]`、`lines[{id,name,place}]`、`schedule[{id,lineId,code,meters,start}]`、`gScale`、`gAnchor`、`matView`、`boardWeek`、`lotPlan`、`lotKeyVer`、`lotLost`、`stock[{id,matCode,place,made,qty}]`、`dayStart`、`halfLines`、`matColorFromProduct` ほか旧機能の名残（`settings`、`unit`）。
+- `load()` の移行処理一覧は設計仕様書 §4.2（手順1〜21。18 は `load()` でなく最初の材料計算時に `syncLotPlan()` で行う）。CSV：製品マスター・材料マスターそれぞれ書き出し／読み込み（UTF-8／Shift_JIS、見出しの列名で判定）。
 
 ---
 
@@ -140,6 +141,7 @@ python3 tools/release.py --version 0.8.0.4 --title "○○を△△に" --notes 
 | ガントでの移動 | 時刻とラインの両方／未定の作業はガントの上の置き場から／10分刻み／重なっても置ける（赤で表示） |
 | タブレット | 一般的なタブレットの横向き、すべての作業をタブレットでも行う。作業一覧は表のまま大きく（案A） |
 | 表示の優先（すべての画面） | **品番（製品名）をコード（P-001）より優先**（名前を先・大きく、コードは後ろに小さく）。材料も名前優先。材料は**ロットを量（kg/g）より優先**。新しい画面を作るときもこの順にする（`pName`・`pLab`・`mName`・`mLab`・`optLabel`。v0.14.1.3） |
+| 流せるライン | 品番ごとにラインを選ぶ（ラインのグループ案は不採用）。流せないラインには置けない（エラー表示で置ける案は不採用）。例：ラインAの品番はAのみ、ラインBの品番はB・C |
 | 端末間のデータ共有 | 今は不要（将来はサーバーに保存用APIを置く案①を推奨と説明済み）。全データのバックアップ機能も今は不要 |
 
 ---

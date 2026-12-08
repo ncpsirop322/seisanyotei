@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="0.14.1.4">
+<meta name="version" content="0.15.0.0">
 <title>生産スケジュール</title>
 <style>
 /* ---- Material Design 3 風トークン ---- */
@@ -297,6 +297,15 @@ input.need::placeholder{color:var(--critical)}
 body.g-grabbing,body.g-grabbing *{cursor:grabbing!important}
 .g-prev{fill:none;stroke:var(--text-primary);stroke-width:2;stroke-dasharray:6 4;pointer-events:none}
 .g-prev-fill{opacity:.55;pointer-events:none}
+.g-nolane{fill:var(--bg);opacity:.72;pointer-events:none}   /* ドラッグ中：流せないライン（v0.15.0.0） */
+.g-nolbl{fill:var(--text-muted);font-size:13px;font-weight:600;pointer-events:none}
+/* 製品マスター：流せるライン（v0.15.0.0） */
+.lchips{display:flex;gap:4px;flex-wrap:nowrap}
+.lchip{display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:30px;padding:0 8px;border-radius:15px;border:1px dashed var(--outline);background:transparent;color:var(--text-muted);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap;text-decoration:line-through}
+.lchip.on{background:var(--primary-container);border:1px solid transparent;color:var(--on-primary-container);font-weight:700;text-decoration:none}
+.touch .lchip{min-width:36px;height:36px;padding:0 6px;border-radius:18px;font-size:15px}
+.touch #master input[data-f=name]{min-width:116px!important}   /* タブレットで製品マスターを横スクロールなしに（1180px） */
+.touch #master select[data-f=matCode]{max-width:120px}
 .jtray-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:4px 0 6px}
 .jtray-head .count{font-size:12px;color:var(--text-secondary);background:var(--surface-2);border-radius:8px;padding:2px 8px}
 .jtray-head .sub2{font-size:12px;color:var(--text-secondary)}
@@ -662,7 +671,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
       <span style="flex:1"></span>
       <button class="btn text danger" id="resetData"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>サンプルに戻す</button>
     </div>
-    <div class="hint">CSV形式：製品コード,製品名,1分当たりメーター数(m/分),補充間隔,補充単位(分/時間),色(#RRGGBB),材料コード,1m当たり材料使用量(kg/m)　／　補充間隔＝稼働時間がこの長さに達するごとに補充（0は補充なし）　／　編集内容はこのブラウザに自動保存されます。</div>
+    <div class="hint">CSV形式：製品コード,製品名,1分当たりメーター数(m/分),補充間隔,補充単位(分/時間),色(#RRGGBB),材料コード,1m当たり材料使用量(kg/m),流せるライン(ライン名を「・」区切り。空欄＝すべて)　／　補充間隔＝稼働時間がこの長さに達するごとに補充（0は補充なし）　／　編集内容はこのブラウザに自動保存されます。</div>
   </section>
 
   <section class="card">
@@ -692,7 +701,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
 
 <script>
 (() => {
-  const APP_VERSION = '0.14.1.4';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
+  const APP_VERSION = '0.15.0.0';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
   document.getElementById('appVer').textContent = 'v' + APP_VERSION;
   const UNITS = {
     hour:  { label: '時', long: '時間', per: '1時間' },
@@ -719,7 +728,9 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
   const mName = m => m ? (m.name || m.code || '') : '';
   const pLab = p => p ? `${esc(pName(p))}${p.name && p.code ? `<span class="codesub">${esc(p.code)}</span>` : ''}` : '';   // HTML：名前＋小さくコード
   const mLab = m => m ? `${esc(mName(m))}${m.name && m.code ? `<span class="codesub">${esc(m.code)}</span>` : ''}` : '';
-  const optLabel = (code, name) => name ? `${name}　${code}` : code;          // 選択肢：名前　コード
+  const optLabel = (code, name) => name ? `${name}　${code}` : code;
+  // 流せるライン（v0.15.0.0）：p.lines＝ラインIDの配列。空＝すべてのラインで流せる
+  const canRun = (p, lineId) => !p || !Array.isArray(p.lines) || !p.lines.length || p.lines.includes(lineId);          // 選択肢：名前　コード
   const materialByCode = c => c ? (state.materials || []).find(m => m.code === c) : undefined;
   const durMin = (v, u) => u === 'none' ? 0 : (Number(v) || 0) * (u === 'min' ? 1 : u === 'day' ? 1440 : 60);   // なし/分/時間/日 → 分
   const REST_UNITS = { none: '（なし）', min: '分', hour: '時間' };
@@ -746,9 +757,9 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     settings: { hpd: 8, dpw: 5, dpm: 20, lines: 1 },
     unit: 'hour',
     products: [   // usage＝1m当たり材料使用量（kg/m）
-      { code: 'P-001', name: '制御盤 A型',     mpm: 1.2, color: '#257de0', refill: 1,  refillUnit: 'hour', matCode: 'M-01', usage: 0.208 },
-      { code: 'P-002', name: '制御盤 B型',     mpm: 0.9, color: '#f2a600', refill: 1,  refillUnit: 'hour', matCode: 'M-02', usage: 0.069 },
-      { code: 'P-003', name: 'センサーユニット', mpm: 0.3, color: '#00b894', refill: 40, refillUnit: 'min',  matCode: 'M-03', usage: 0.3 },
+      { code: 'P-001', name: '制御盤 A型',     mpm: 1.2, color: '#257de0', refill: 1,  refillUnit: 'hour', matCode: 'M-01', usage: 0.208, lines: ['L1'] },
+      { code: 'P-002', name: '制御盤 B型',     mpm: 0.9, color: '#f2a600', refill: 1,  refillUnit: 'hour', matCode: 'M-02', usage: 0.069, lines: ['L1'] },
+      { code: 'P-003', name: 'センサーユニット', mpm: 0.3, color: '#00b894', refill: 40, refillUnit: 'min',  matCode: 'M-03', usage: 0.3, lines: ['L2', 'L3'] },
     ],
     matColorFromProduct: true,
     dayStart: 0,                 // ガントの1日の始まり（時。0〜23。v0.13.0.0）
@@ -819,6 +830,8 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
         if (!(Number(s.dayStart) >= 0 && Number(s.dayStart) < 24)) s.dayStart = 0;   // 1日の始まり（v0.13.0.0）：無い版は 0時（表示は変わらない）                                   // 材料の在庫（v0.12.0.0）：無い版は空（計算結果は変わらない）
         s.lines.forEach(l => { if (l.place === undefined) l.place = ''; });   // 材料の作成場所（空＝ライン単独）
         s.products.forEach(p => { if (p.matCode === undefined) p.matCode = ''; if (p.usage === undefined) p.usage = ''; });
+        // 流せるライン（v0.15.0.0）：無い版は空（＝すべてのライン。今までどおりどのラインにも置ける）。無くなったラインは外す
+        s.products.forEach(p => { p.lines = Array.isArray(p.lines) ? p.lines.filter(id => s.lines.some(l => l.id === id)) : []; });
         s.materials.forEach(m => {
           // 使用期限は「日」で持つ：時間・分で持っていた版から換算（期限の長さは変えない）
           if (m.shelfUnit !== undefined) { const v = Number(m.shelf) || 0; m.shelf = +(m.shelfUnit === 'min' ? v / 1440 : m.shelfUnit === 'day' ? v : v / 24).toPrecision(6); delete m.shelfUnit; }
@@ -868,18 +881,26 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     renderStock();                                           // 在庫の使用状況は材料の計算（renderSchedule の中）の後
   }
 
+  // 流せるラインのボタンの文字：全ラインに共通する頭の文字（例：「ライン」）を省いて短く（ラインA → A）
+  function shortLine(name){
+    const ns = state.lines.map(l => l.name || ''); let k = 0;
+    while (ns.every(n => n.length > k + 1 && n[k] === ns[0][k])) k++;
+    return ns.length > 1 ? name.slice(k) : name;
+  }
   function renderTable(rows){
     const t = document.getElementById('master');
     t.tHead.innerHTML = `<tr>
       <th class="dragcol" title="つまみをドラッグして順番を入れ替え"></th><th>色</th><th>製品コード</th><th>製品名</th><th class="num" title="ラインが1分間に流せるメーター数（製品ごとに固定）">1分当たり<br>(m/分)</th>
+      <th title="この品番を流せるライン（押すと切り替え。すべてONのときは、あとで追加したラインにも流せる）">流せるライン</th>
       <th class="num" title="稼働時間がこの間隔に達するごとに補充（0＝補充なし）">補充間隔</th><th>単位</th>
       <th title="この品番で使う材料（材料マスターから選択）">材料</th><th class="num" title="流動1mあたりに使う材料の量（kg）">1m当たり<br>材料使用量(kg/m)</th><th></th></tr>`;
     t.tBodies[0].innerHTML = rows.map((r, i) => `<tr data-i="${i}">
       ${rowHandle(i, r.p.code)}
       <td><label class="swatch" style="background:${colorOf(r.p)}" title="クリックで色を変更"><input type="color" data-f="color" value="${esc(colorOf(r.p))}" aria-label="ガントの色"></label></td>
       <td><input type="text" data-f="code" value="${esc(r.p.code)}" style="min-width:80px"></td>
-      <td><input type="text" data-f="name" value="${esc(r.p.name)}" style="min-width:200px"></td>
+      <td><input type="text" data-f="name" value="${esc(r.p.name)}" style="min-width:160px"></td>
       <td class="num"><input type="number" inputmode="decimal" data-f="mpm" min="0" step="any" class="${Number(r.p.mpm) > 0 ? '' : 'need'}" value="${esc(r.p.mpm ?? '')}" placeholder="必須"></td>
+      <td><div class="lchips">${state.lines.map(l => { const on = canRun(r.p, l.id); return `<button type="button" class="lchip${on ? ' on' : ''}" data-lt="${l.id}" aria-pressed="${on}" aria-label="${esc(l.name)}" title="${esc(l.name)}：${on ? '流せる（押すと流せないに）' : '流せない（押すと流せるに）'}">${esc(shortLine(l.name))}</button>`; }).join('')}</div></td>
       <td class="num"><input type="number" inputmode="decimal" data-f="refill" min="0" step="any" value="${esc(r.p.refill ?? 0)}" title="0＝補充なし"></td>
       <td><select data-f="refillUnit">${Object.entries(REFILL_UNITS).map(([k,v])=>`<option value="${k}" ${k===(r.p.refillUnit||'hour')?'selected':''}>${v}</option>`).join('')}</select></td>
       <td><select data-f="matCode"><option value="" ${r.p.matCode ? '' : 'selected'}>（なし）</option>${(r.p.matCode && !materialByCode(r.p.matCode)) ? `<option value="${esc(r.p.matCode)}" selected>${esc(r.p.matCode)}（未登録）</option>` : ''}${state.materials.map(m => `<option value="${esc(m.code)}" ${m.code === r.p.matCode ? 'selected' : ''}>${esc(optLabel(m.code, m.name))}</option>`).join('')}</select></td>
@@ -904,6 +925,17 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     else p[f] = (f === 'refill' || f === 'mpm') ? Math.max(0, parseFloat(e.target.value) || 0) : e.target.value;
     save(); render();
   });
+  // 流せるラインの切り替え：すべてONは空（＝すべて）で持つ。1つも無しにはしない
+  tbody.addEventListener('click', e => {
+    const b = e.target.closest('[data-lt]'); if (!b) return;
+    const p = state.products[+b.closest('tr').dataset.i]; if (!p) return;
+    const all = state.lines.map(l => l.id), id = b.dataset.lt;
+    let on = all.filter(v => canRun(p, v));
+    on = on.includes(id) ? on.filter(v => v !== id) : [...on, id];
+    if (!on.length) { alertless('流せるラインを1つ以上選んでください'); return; }
+    p.lines = on.length === all.length ? [] : all.filter(v => on.includes(v));
+    save(); render();
+  });
   tbody.addEventListener('click', async e => {
     const b = e.target.closest('[data-del]'); if (!b) return;
     const p = state.products[+b.dataset.del]; if (!p) return;
@@ -917,7 +949,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
   });
   document.getElementById('addRow').addEventListener('click', () => {
     const n = state.products.length + 1;
-    state.products.push({ code: 'P-' + String(n).padStart(3,'0'), name: '新規製品', mpm: '', color: PALETTE[state.products.length % PALETTE.length], refill: 0, refillUnit: 'hour', matCode: '', usage: '' });
+    state.products.push({ code: 'P-' + String(n).padStart(3,'0'), name: '新規製品', mpm: '', color: PALETTE[state.products.length % PALETTE.length], refill: 0, refillUnit: 'hour', matCode: '', usage: '', lines: [] });
     save(); render();
     const inputs = tbody.querySelectorAll('tr:last-child input[data-f="name"]'); if (inputs[0]) inputs[0].select();
   });
@@ -929,8 +961,9 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
   const UNIT_FROM_LABEL = { '分':'min','min':'min','時間':'hour','時':'hour','h':'hour','hour':'hour','日':'day','d':'day','day':'day' };
   document.getElementById('exportCsv').addEventListener('click', () => {
     const q = v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g,'""')}"` : v;
-    const lines = ['製品コード,製品名,1分当たりメーター数(m/分),補充間隔,補充単位,色,材料コード,1m当たり材料使用量(kg/m)',
-      ...state.products.map(p => [p.code, p.name, p.mpm ?? '', p.refill || 0, REFILL_UNITS[p.refillUnit || 'hour'], colorOf(p), p.matCode || '', p.matCode ? (p.usage ?? '') : ''].map(q).join(','))];
+    const lines = ['製品コード,製品名,1分当たりメーター数(m/分),補充間隔,補充単位,色,材料コード,1m当たり材料使用量(kg/m),流せるライン',
+      ...state.products.map(p => [p.code, p.name, p.mpm ?? '', p.refill || 0, REFILL_UNITS[p.refillUnit || 'hour'], colorOf(p), p.matCode || '', p.matCode ? (p.usage ?? '') : '',
+        (p.lines || []).map(lineName).join('・')].map(q).join(','))];   // 流せるライン：ライン名を「・」でつなぐ（空欄＝すべて）
     downloadCsv(lines, '製品マスター.csv');
   });
   const csvQ = v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g,'""')}"` : v;
@@ -966,11 +999,11 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     text = text.replace(/^﻿/, '');
     const rows = parseCsv(text);
     // 見出し行があれば列名で判定（旧形式のCSVも読める）。無ければ現行の列順とみなす
-    let col = { code: 0, name: 1, mpm: 2, mph: -1, refill: 3, unit: 4, color: 5, mat: 6, usage: 7 };
+    let col = { code: 0, name: 1, mpm: 2, mph: -1, refill: 3, unit: 4, color: 5, mat: 6, usage: 7, lines: 8 };
     if (rows.length && /製品コード|品番/.test(rows[0][0] || '')) {
       const h = rows.shift().map(v => v.trim());
       const find = re => h.findIndex(v => re.test(v));
-      col = { code: 0, name: find(/製品名/), mpm: find(/m\/分/), mph: find(/m\/時/), refill: find(/補充間隔/), unit: find(/補充単位|^単位/), color: find(/^色/), mat: find(/材料コード/), usage: find(/材料使用量/) };
+      col = { code: 0, name: find(/製品名/), mpm: find(/m\/分/), mph: find(/m\/時/), refill: find(/補充間隔/), unit: find(/補充単位|^単位/), color: find(/^色/), mat: find(/材料コード/), usage: find(/材料使用量/), lines: find(/流せるライン/) };
     }
     const at = (r, k) => (col[k] >= 0 ? (r[col[k]] || '') : '').trim();
     const products = rows.map((r, i) => {
@@ -985,6 +1018,10 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
         // 材料の列が無い（旧形式の）CSVでは、既存の品番の設定を引き継ぐ
         matCode: (col.mat >= 0 && r.length > col.mat) ? at(r, 'mat') : (old ? old.matCode || '' : ''),
         usage: (col.mat >= 0 && r.length > col.mat) ? (isFinite(parseFloat(at(r, 'usage'))) ? Math.max(0, parseFloat(at(r, 'usage'))) : '') : (old ? old.usage ?? '' : ''),
+        // 流せるライン：ライン名（・ ／ / 、 ; 区切り）。無いライン名は無視。列が無いCSVでは既存の設定を引き継ぐ
+        lines: (col.lines >= 0 && r.length > col.lines)
+          ? at(r, 'lines').split(/[・／\/、;；]+/).map(v => v.trim()).filter(Boolean).map(n => (state.lines.find(l => l.name === n) || {}).id).filter(Boolean)
+          : (old && Array.isArray(old.lines) ? old.lines.slice() : []),
       };
     }).filter(p => p.code || p.name);
     if (products.length) { state.products = products; save(); render(); }
@@ -1289,7 +1326,8 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
       const refills = [];
       const iv = p ? refillMinutes(p) : 0;
       if (valid && iv > 0) for (let k = 1; k * iv < min - 1e-6 && k <= 300; k++) refills.push(addWork(s, k * iv));
-      return { j, p, rate, min, s, e, valid, tbd, ready, conflicts: [], refills };
+      const badLine = !!p && !canRun(p, j.lineId);            // 流せないラインに置かれている（v0.15.0.0）
+      return { j, p, rate, min, s, e, valid, tbd, ready, conflicts: [], refills, badLine };
     });
     // 同一ラインの重複検出
     const overlaps = [];
@@ -1799,19 +1837,20 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
       const badge = !x.ready ? '<span class="badge na">未入力</span>'
         : x.tbd ? '<span class="badge tbd">未定</span>'
         : !x.valid ? '<span class="badge na">未入力</span>'
+        : x.badLine ? `<span class="badge ng" title="この品番は${esc(lineName(x.j.lineId))}では流せません（製品マスターの「流せるライン」）">${icon('warn')}ライン</span>`
         : ng ? `<span class="badge ng">${icon('warn')}重複</span>` : `<span class="badge ok">${icon('ok')}OK</span>`;
       const startCell = x.tbd
         ? `<button class="btn tonal tbd-btn" data-settime="${x.j.id}" title="クリックで開始日時を入力（このラインの最後の作業の終了時刻が入ります）">${icon('today')}未定</button>`
         : `<div class="startcell"><input type="datetime-local" data-jf="start" value="${esc(x.j.start)}"><button class="icon-btn sm" data-settbd="${x.j.id}" title="開始を未定に戻す" aria-label="開始を未定に戻す">${icon('close')}</button></div>`;
-      return `<tr data-id="${x.j.id}" class="${ng ? 'conflict' : ''}${x.tbd ? ' tbdrow' : ''}">
+      return `<tr data-id="${x.j.id}" class="${ng || x.badLine ? 'conflict' : ''}${x.tbd ? ' tbdrow' : ''}">
         <td>${badge}</td>
-        <td><select data-jf="lineId" title="ラインを変更">${state.lines.map(l => `<option value="${l.id}" ${l.id === x.j.lineId ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></td>
-        <td><span class="pdot" style="background:${x.p ? colorOf(x.p) : 'transparent'}"></span><select data-jf="code">${x.p ? '' : '<option value="" selected>(製品を選択)</option>'}${state.products.map(p => `<option value="${esc(p.code)}" ${p.code === x.j.code ? 'selected' : ''}>${esc(optLabel(p.code, p.name))}</option>`).join('')}</select></td>
+        <td><select data-jf="lineId" title="ラインを変更（この品番を流せないラインは選べません）">${state.lines.map(l => { const ok = canRun(x.p, l.id); return `<option value="${l.id}" ${l.id === x.j.lineId ? 'selected' : ''} ${ok || l.id === x.j.lineId ? '' : 'disabled'}>${esc(l.name)}</option>`; }).join('')}</select></td>
+        <td><span class="pdot" style="background:${x.p ? colorOf(x.p) : 'transparent'}"></span><select data-jf="code">${x.p ? '' : '<option value="" selected>(製品を選択)</option>'}${state.products.filter(p => canRun(p, x.j.lineId) || p.code === x.j.code).map(p => `<option value="${esc(p.code)}" ${p.code === x.j.code ? 'selected' : ''}>${esc(optLabel(p.code, p.name))}${canRun(p, x.j.lineId) ? '' : ' ⚠'}</option>`).join('')}</select></td>
         <td class="num"><input type="number" data-jf="meters" min="0" step="any" class="${hasVal(x.j.meters) && Number(x.j.meters) > 0 ? '' : 'need'}" value="${esc(hasVal(x.j.meters) ? x.j.meters : '')}" placeholder="必須" title="この作業の流動メーター数(m)"></td>
         <td class="num">${x.p ? (x.rate.missingR ? '<span class="sub2" style="color:var(--critical)">マスター未設定</span>' : `<span class="ro">${fmt(x.rate.mpm)}</span>`) : '—'}</td>
         <td>${startCell}</td>
         <td class="num">${x.ready ? `<div class="mval"><b>${fmt(x.min)}</b><span class="sub2">${Math.floor(Math.round(x.min)/60)}時間${pad2(Math.round(x.min)%60)}分</span></div>` : `<span class="sub2" style="color:var(--critical)">${!x.p ? '品番を選択' : x.rate.missingM ? '流動メーター数を入力' : x.rate.missingR ? 'マスターでm/分を設定' : '入力を確認'}</span>`}</td>
-        <td class="when">${x.valid ? fmtSpan(x.s, x.e) : x.tbd ? '<span class="ro">開始未定</span>' : '—'}${ng ? `<div style="font-size:12px;font-weight:500">重複：${x.conflicts.map(o => fmtSpan(o.s, o.e)).join('、')}</div>` : ''}</td>
+        <td class="when">${x.valid ? fmtSpan(x.s, x.e) : x.tbd ? '<span class="ro">開始未定</span>' : '—'}${x.badLine ? `<div style="font-size:12px;font-weight:500;color:var(--critical)">この品番は${esc(lineName(x.j.lineId))}では流せません</div>` : ''}${ng ? `<div style="font-size:12px;font-weight:500">重複：${x.conflicts.map(o => fmtSpan(o.s, o.e)).join('、')}</div>` : ''}</td>
         <td class="mat-cell">${matCell(x)}</td>
         <td><button class="icon-btn danger" data-deljob="${x.j.id}" title="削除" aria-label="削除">${icon('del')}</button></td></tr>`;
     };
@@ -1975,6 +2014,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
         const m = Math.round(j.min), v = lastMat && lastMat.byJob.get(j.j.id);
         const row = (k, val, cls = '') => `<span class="t-k${cls}">${k}</span><span class="t-v${cls}">${val}</span>`;
         tip.innerHTML = tipHead(j.p, j.j.lineId) + '<div class="t-grid">' +
+          (j.badLine ? row('⚠ ライン', `${esc(lineName(j.j.lineId))}では流せません`, ' t-warn') : '') +
           row('時間', fmtSpan(j.s, j.e)) +
           row('所要', `${Math.floor(m / 60)}時間${pad2(m % 60)}分<small>${fmt(j.min)} 分</small>`) +
           (v && !v.err ? row('材料', `${esc(mName(v.m))} ${[v.lots.length ? 'ロット ' + lotRange(v.lots) : '', v.stocks && v.stocks.length ? '在庫' : ''].filter(Boolean).join('＋')}<span class="t-sub">${fmtQty(v.use, v.m)}${v.m.name && v.m.code ? '・' + esc(v.m.code) : ''}</span>`) : '') +   // ロットを量より先に（v0.14.1.3）
@@ -2064,6 +2104,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     if (d.ghost) { d.ghost.style.left = (d.x - d.dx) + 'px'; d.ghost.style.top = (d.y - d.dy) + 'px'; }
     const t = gTarget(d.x, d.y), tip = document.getElementById('tip'), svg = document.querySelector('#gantt svg');
     document.getElementById('jobTray').classList.toggle('over', !!(t && t.tray && d.kind === 'bar'));
+    gNoLanes(svg, x.p);
     let pv = svg && svg.querySelector('.g-prev-grp');
     d.drop = null;
     // 左右の端：時間軸を送る（端に近いほど速く）
@@ -2078,6 +2119,15 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
       const dur = x.min * 60e3;
       const st = d.kind === 'bar' ? gSnap(+x.s + (d.x - d.x0) / t.k * t.msPerPx + (gPan - d.pan0)) : gSnap(gGeo.t0 + (t.px - gGeo.padL) * t.msPerPx);
       const line = state.lines[t.li];
+      if (!canRun(x.p, line.id)) {                              // 流せないライン（v0.15.0.0）：置けない
+        if (pv) pv.remove();
+        tip.innerHTML = `<b>${esc(line.name)}では流せません</b><span class="k">${esc(pName(x.p))}：製品マスターの「流せるライン」</span>`;
+        gNoLanes(svg, x.p);
+        tip.classList.remove('g-tip'); tip.style.display = 'block';
+        tip.style.left = d.x + 16 + window.scrollX + 'px'; tip.style.top = d.y + 18 + window.scrollY + 'px';
+        if (d.pdir && !d.raf) { d.pt = d.pt || performance.now(); d.raf = setTimeout(gPanStep, 20); }
+        return;
+      }
       d.drop = { start: st, lineId: line.id };
       const X = v => gGeo.padL + (gGeo.W - gGeo.padL - gGeo.padR) * ((v - gGeo.t0) / (gGeo.t1 - gGeo.t0));
       const bx = X(st), bw = Math.max(4, X(st + dur) - bx), by = gGeo.padT + t.li * gGeo.laneH + 26, bh = gGeo.laneH - 36;
@@ -2093,6 +2143,13 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     tip.style.left = d.x + 16 + window.scrollX + 'px'; tip.style.top = d.y + 18 + window.scrollY + 'px';
     if (d.touch) { if (d.y < 70) window.scrollBy(0, -14); else if (d.y > window.innerHeight - 70) window.scrollBy(0, 14); }
     if (d.pdir && !d.raf) { d.pt = d.pt || performance.now(); d.raf = setTimeout(gPanStep, 20); }
+  }
+  // ドラッグ中、その品番を流せないラインを薄く覆う（v0.15.0.0）
+  function gNoLanes(svg, p){
+    if (!svg || !gGeo || svg.querySelector('.g-no-grp')) return;
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'g-no-grp');
+    g.innerHTML = state.lines.map((l, i) => canRun(p, l.id) ? '' : `<rect class="g-nolane" x="${gGeo.padL}" y="${gGeo.padT + i*gGeo.laneH + 6}" width="${gGeo.W-gGeo.padL-gGeo.padR}" height="${gGeo.laneH-12}" rx="6"/><text class="g-nolbl" x="${gGeo.padL + 12}" y="${gGeo.padT + i*gGeo.laneH + 28}">この品番は流せません</text>`).join('');
+    svg.appendChild(g);
   }
   function gPanStep(){
     const d = gDrag; if (!d) return;
@@ -2198,7 +2255,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
   }
   // 作業を追加：開始は「未定」。品番はマスターの先頭、流動メーター数は同じ品番の直近の値
   function addJobTo(lineId){
-    const p = state.products[0];
+    const p = state.products.find(v => canRun(v, lineId));   // そのラインで流せる最初の品番（v0.15.0.0）
     const job = { id: uid('J'), lineId, code: p ? p.code : '', start: '' };
     copyLastRate(job);
     state.schedule.push(job);
@@ -2225,7 +2282,11 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
       const name = 'ライン' + (n < 26 ? String.fromCharCode(65 + n) : n + 1);
       state.lines.push({ id: uid('L'), name, place: '' }); save(); render(); return;
     }
-    if (b.dataset.delline){ state.lines = state.lines.filter(l => l.id !== b.dataset.delline); save(); render(); return; }
+    if (b.dataset.delline){
+      state.lines = state.lines.filter(l => l.id !== b.dataset.delline);
+      state.products.forEach(p => { if (Array.isArray(p.lines)) p.lines = p.lines.filter(id => id !== b.dataset.delline); });   // 空になったら「すべて」
+      save(); render(); return;
+    }
     if (b.dataset.deljob){ state.schedule = state.schedule.filter(j => j.id !== b.dataset.deljob); save(); render(); return; }
     if (b.dataset.addjob){ addJobTo(b.dataset.addjob); return; }
     if (b.dataset.settime){                                     // 未定 → 日時を入力
