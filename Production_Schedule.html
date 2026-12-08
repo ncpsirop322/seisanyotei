@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="0.16.0.0">
+<meta name="version" content="0.17.0.0">
 <title>生産スケジュール</title>
 <style>
 /* ---- Material Design 3 風トークン ---- */
@@ -164,7 +164,7 @@ svg.i{width:18px;height:18px;fill:currentColor;flex:none}
 .touch #sched th,.touch #sched td{padding:6px 4px}
 .touch #sched th:first-child,.touch #sched td:first-child{padding-left:8px}
 .touch #sched select{max-width:94px}
-.touch #sched select[data-jf=code]{max-width:136px}   /* 長い品番名は欄の幅で切れる（選ぶときの一覧では全部見える） */
+.touch #sched .psel{min-width:0;width:136px}   /* 長い品番名は欄の幅で切れる（選ぶときの一覧では全部見える） */
 .touch .rail{width:80px}
 .touch .rail a{width:76px;font-size:11px}
 .touch .wrap.wide #sched td.when{min-width:108px}
@@ -493,7 +493,31 @@ tr.row-drag .drag-h{color:var(--on-primary-container)}
 #sched td.when{white-space:normal;min-width:128px;line-height:1.4}
 #sched .mat-cell{min-width:84px;max-width:116px}
 #sched select{max-width:120px}
-#sched select[data-jf=code]{max-width:none}   /* 品番は一番長い品番に合わせる（select は選択肢の最長に合わせて幅が決まる） */
+/* 品番の選択（検索つき。v0.17.0.0）：見た目は select と同じ。幅は一番長い品番に合わせる（--psel-w は pselFit()） */
+.psel{display:inline-flex;align-items:center;gap:4px;height:36px;padding:0 4px 0 10px;border:1px solid var(--outline);border-radius:6px;background:transparent;color:var(--text-primary);font:inherit;cursor:pointer;text-align:left;vertical-align:middle;min-width:calc(var(--psel-w, 120px) + 34px);max-width:100%}
+.psel:hover{border-color:var(--text-primary)}
+.psel:focus-visible,.psel.open{outline:none;border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary)}
+.psel.need{border-color:var(--critical)}
+.psel-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.psel-t small,.psel-pop small{margin-left:6px;font-size:.82em;opacity:.62}
+.psel svg{flex:none;width:20px;height:20px;fill:currentColor;opacity:.7}
+.wrap.wide #sched .psel{height:42px;font-size:15px}
+.psel-pop{display:none;position:fixed;z-index:60;background:var(--surface-1);color:var(--text-primary);border:1px solid var(--border);border-radius:12px;box-shadow:var(--e2),0 8px 24px rgba(0,0,0,.18);overflow:hidden}
+.psel-q{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--border)}
+.psel-q svg{flex:none;width:20px;height:20px;fill:var(--text-muted)}
+.psel-q input{flex:1;min-width:0;height:34px;border:0;box-shadow:none;padding:0 4px;font-size:15px}
+.psel-q input:focus{box-shadow:none}
+.psel-pop ul{list-style:none;margin:0;padding:4px 0;max-height:min(320px,50vh);overflow-y:auto}
+.psel-pop li{display:flex;align-items:center;gap:2px;padding:0 12px;min-height:38px;cursor:pointer;white-space:nowrap}
+.psel-pop li b{font-weight:600}
+.psel-pop li em{margin-left:auto;padding-left:10px;font-style:normal;font-size:11px;color:var(--critical)}
+.psel-pop li.act{background:var(--state);box-shadow:inset 3px 0 0 var(--primary)}
+.psel-pop li.cur b::after{content:'✓';margin-left:6px;color:var(--primary)}
+.psel-pop li.none{color:var(--text-muted);cursor:default;white-space:normal;padding:10px 12px;font-size:13px}
+.psel-foot{padding:6px 12px;font-size:11px;color:var(--text-muted);border-top:1px solid var(--border)}
+.touch .psel,.touch .wrap.wide #sched .psel{height:44px;font-size:16px}
+.touch .psel-pop li{min-height:48px;font-size:16px}
+.touch .psel-q input{height:40px;font-size:16px}
 #sched select[data-jf=lineId]{max-width:96px}
 #sched input[type=datetime-local]{max-width:150px}
 .hint ul{margin:4px 0 0;padding-left:18px}
@@ -712,7 +736,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
 
 <script>
 (() => {
-  const APP_VERSION = '0.16.0.0';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
+  const APP_VERSION = '0.17.0.0';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
   document.getElementById('appVer').textContent = 'v' + APP_VERSION;
   const UNITS = {
     hour:  { label: '時', long: '時間', per: '1時間' },
@@ -753,7 +777,8 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
   const defaultMatColor = (code, i, products) => { const p = (products || []).find(v => v.matCode && v.matCode === code && /^#[0-9a-f]{6}$/i.test(v.color || ''));
     return p ? p.color : MAT_PALETTE[i % MAT_PALETTE.length]; };
   const kgPerUnit = m => m && m.unit === 'g' ? 0.001 : 1;   // 材料の単位1つが何kgか（1m当たり使用量 kg/m → 材料の単位へ換算）
-  const ICONS = {"add": "M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z", "del": "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z", "close": "M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z", "prev": "M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z", "next": "M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z", "today": "M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11zM7 11h5v5H7z", "theme": "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 16V5a7 7 0 0 1 0 14z", "warn": "M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z", "ok": "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z", "pack": "M3 5h2V3c-1.1 0-2 .9-2 2zm0 8h2v-2H3v2zm4 8h2v-2H7v2zM3 9h2V7H3v2zm10-6h-2v2h2V3zm6 0v2h2c0-1.1-.9-2-2-2zM5 21v-2H3c0 1.1.9 2 2 2zm-2-4h2v-2H3v2zM9 3H7v2h2V3zm2 18h2v-2h-2v2zm8-8h2v-2h-2v2zm0 8c1.1 0 2-.9 2-2h-2v2zm0-12h2V7h-2v2zm0 8h2v-2h-2v2zm-4 4h2v-2h-2v2zm0-16h2V3h-2v2zM7 17h10V7H7v10z", "down": "M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z", "up": "M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z", "reset": "M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z", "line": "M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z", "gantt": "M3 4h10v3H3zm4 6.5h12v3H7zM5 17h9v3H5z"};
+  const ICONS = {
+    search: 'M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z',"add": "M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z", "del": "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z", "close": "M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z", "prev": "M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z", "next": "M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z", "today": "M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11zM7 11h5v5H7z", "theme": "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 16V5a7 7 0 0 1 0 14z", "warn": "M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z", "ok": "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z", "pack": "M3 5h2V3c-1.1 0-2 .9-2 2zm0 8h2v-2H3v2zm4 8h2v-2H7v2zM3 9h2V7H3v2zm10-6h-2v2h2V3zm6 0v2h2c0-1.1-.9-2-2-2zM5 21v-2H3c0 1.1.9 2 2 2zm-2-4h2v-2H3v2zM9 3H7v2h2V3zm2 18h2v-2h-2v2zm8-8h2v-2h-2v2zm0 8c1.1 0 2-.9 2-2h-2v2zm0-12h2V7h-2v2zm0 8h2v-2h-2v2zm-4 4h2v-2h-2v2zm0-16h2V3h-2v2zM7 17h10V7H7v10z", "down": "M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z", "up": "M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z", "reset": "M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z", "line": "M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z", "gantt": "M3 4h10v3H3zm4 6.5h12v3H7zM5 17h9v3H5z"};
   Object.assign(ICONS, {
     drag: 'M11 18c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2zm-2-8c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0-6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm6 4c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z',
     home: 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z',
@@ -1856,7 +1881,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
       return `<tr data-id="${x.j.id}" class="${ng || x.badLine ? 'conflict' : ''}${x.tbd ? ' tbdrow' : ''}">
         <td>${badge}</td>
         <td><select data-jf="lineId" title="ラインを変更（この品番を流せないラインは選べません）">${state.lines.map(l => { const ok = canRun(x.p, l.id); return `<option value="${l.id}" ${l.id === x.j.lineId ? 'selected' : ''} ${ok || l.id === x.j.lineId ? '' : 'disabled'}>${esc(l.name)}</option>`; }).join('')}</select></td>
-        <td><span class="pdot" style="background:${x.p ? colorOf(x.p) : 'transparent'}"></span><select data-jf="code">${x.p ? '' : '<option value="" selected>(製品を選択)</option>'}${state.products.filter(p => canRun(p, x.j.lineId) || p.code === x.j.code).map(p => `<option value="${esc(p.code)}" ${p.code === x.j.code ? 'selected' : ''}>${esc(optLabel(p.code, p.name))}${canRun(p, x.j.lineId) ? '' : ' ⚠'}</option>`).join('')}</select></td>
+        <td><span class="pdot" style="background:${x.p ? colorOf(x.p) : 'transparent'}"></span><button type="button" class="psel${x.p ? '' : ' need'}" data-psel="${x.j.id}" aria-haspopup="listbox" title="クリックで品番を選択（名前・コードで検索できます）"><span class="psel-t">${x.p ? `${esc(pName(x.p))}${x.p.name && x.p.code ? `<small>${esc(x.p.code)}</small>` : ''}${canRun(x.p, x.j.lineId) ? '' : ' ⚠'}` : '(製品を選択)'}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button></td>
         <td class="num"><input type="number" data-jf="meters" min="0" step="any" class="${hasVal(x.j.meters) && Number(x.j.meters) > 0 ? '' : 'need'}" value="${esc(hasVal(x.j.meters) ? x.j.meters : '')}" placeholder="必須" title="この作業の流動メーター数(m)"></td>
         <td class="num">${x.p ? (x.rate.missingR ? '<span class="sub2" style="color:var(--critical)">マスター未設定</span>' : `<span class="ro">${fmt(x.rate.mpm)}</span>`) : '—'}</td>
         <td>${startCell}</td>
@@ -1874,6 +1899,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
         `<button class="btn text sm" data-addjob="${l.id}">${icon('add')}このラインに作業を追加</button></div></td></tr>` +
         (lj.length ? lj.map(row).join('') : `<tr class="lempty"><td colspan="10">作業はありません</td></tr>`);
     }).join('');
+    pselFit(t);
   }
 
   let lastMat = null;
@@ -2281,6 +2307,89 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     if (ends.length) return new Date(Math.max(...ends));
     const d = new Date(); d.setMinutes(0, 0, 0); d.setHours(d.getHours() + 1); return d;
   }
+  // ================= 品番の選択（検索つき。v0.17.0.0） =================
+  // ボタンの幅：一番長い品番（名前＋コード）に合わせる（以前の select と同じ見え方）
+  function pselFit(t){
+    const b = t.querySelector('.psel'); if (!b) return;
+    const m = document.createElement('span'); m.className = 'psel-t'; m.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;font:' + getComputedStyle(b).font;
+    document.body.appendChild(m); let w = 0;
+    state.products.forEach(p => { m.innerHTML = `${esc(pName(p))}${p.name && p.code ? `<small>${esc(p.code)}</small>` : ''} ⚠`; w = Math.max(w, m.offsetWidth); });
+    m.remove();
+    t.style.setProperty('--psel-w', Math.ceil(w) + 'px');
+  }
+  // 検索用に文字をそろえる：全角／半角・大文字／小文字・ひらがな／カタカナの違いを無視
+  const normQ = v => String(v || '').normalize('NFKC').toLowerCase().replace(/[\u3041-\u3096]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60)).replace(/\s+/g, '');
+  let psel = null;   // { jobId, btn, list, idx }
+  function pselOpen(btn){
+    pselClose();
+    const j = state.schedule.find(v => v.id === btn.dataset.psel); if (!j) return;
+    let pop = document.getElementById('pselPop');
+    if (!pop) {
+      pop = document.createElement('div'); pop.id = 'pselPop'; pop.className = 'psel-pop';
+      pop.innerHTML = `<div class="psel-q">${icon('search')}<input type="search" placeholder="品番・コードで検索" aria-label="品番を検索" autocomplete="off"></div><ul role="listbox" aria-label="品番"></ul><div class="psel-foot"></div>`;
+      (document.querySelector('.viz-root') || document.body).appendChild(pop);   // 色の変数（ライト／ダーク）は .viz-root にある
+      const inp = pop.querySelector('input');
+      inp.addEventListener('input', () => { if (psel) { psel.idx = 0; pselList(); } });
+      inp.addEventListener('keydown', e => {
+        if (!psel) return;
+        const n = psel.list.length;
+        if (e.key === 'ArrowDown') { e.preventDefault(); if (n) { psel.idx = (psel.idx + 1) % n; pselMark(); } }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); if (n) { psel.idx = (psel.idx - 1 + n) % n; pselMark(); } }
+        else if (e.key === 'Enter') { e.preventDefault(); if (n) pselPick(psel.list[psel.idx].code); }
+        else if (e.key === 'Escape') { e.preventDefault(); const b = psel.btn; pselClose(); b.focus(); }
+        else if (e.key === 'Tab') pselClose();
+      });
+      pop.querySelector('ul').addEventListener('pointerdown', e => e.preventDefault());   // 入力欄のフォーカスを外さない
+      pop.querySelector('ul').addEventListener('click', e => { const li = e.target.closest('li[data-code]'); if (li) pselPick(li.dataset.code); });
+    }
+    psel = { jobId: j.id, btn, idx: 0, list: [] };
+    btn.classList.add('open'); btn.setAttribute('aria-expanded', 'true');
+    pop.querySelector('input').value = '';
+    pselList();
+    const cur = psel.list.findIndex(p => p.code === j.code); if (cur >= 0) { psel.idx = cur; pselMark(); }
+    pop.style.display = 'block';
+    pselPlace();
+    if (!isTouch()) pop.querySelector('input').focus();          // タブレットは検索欄を押したときにキーボードを出す
+  }
+  function pselPlace(){
+    const pop = document.getElementById('pselPop'); if (!psel || !pop) return;
+    const r = psel.btn.getBoundingClientRect(), h = pop.offsetHeight, w = Math.max(r.width, isTouch() ? 320 : 280);
+    pop.style.width = w + 'px';
+    pop.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left)) + 'px';
+    pop.style.top = (r.bottom + 4 + h > window.innerHeight - 8 && r.top - 4 - h > 8 ? r.top - 4 - h : r.bottom + 4) + 'px';   // 下に入らなければ上に
+  }
+  // そのラインで流せる品番だけ（今の品番は流せなくても残す）。名前・コードの部分一致
+  function pselList(){
+    const pop = document.getElementById('pselPop'), j = state.schedule.find(v => v.id === psel.jobId); if (!j) return;
+    const q = normQ(pop.querySelector('input').value);
+    const all = state.products.filter(p => canRun(p, j.lineId) || p.code === j.code);
+    psel.list = all.filter(p => !q || normQ(p.name).includes(q) || normQ(p.code).includes(q));
+    if (psel.idx >= psel.list.length) psel.idx = 0;
+    pop.querySelector('ul').innerHTML = psel.list.length ? psel.list.map((p, i) => `<li role="option" data-code="${esc(p.code)}" aria-selected="${p.code === j.code}" class="${p.code === j.code ? 'cur' : ''}"><span class="pdot" style="background:${colorOf(p)}"></span><b>${esc(pName(p))}</b>${p.name && p.code ? `<small>${esc(p.code)}</small>` : ''}${canRun(p, j.lineId) ? '' : '<em>⚠ このラインでは流せません</em>'}</li>`).join('')
+      : `<li class="none">「${esc(pop.querySelector('input').value)}」に合う品番はありません</li>`;
+    pop.querySelector('.psel-foot').textContent = q ? `${psel.list.length} / ${all.length} 件` : `${all.length} 件（${esc(lineName(j.lineId))}で流せる品番）`;
+    pselMark();
+  }
+  function pselMark(){
+    const lis = document.querySelectorAll('#pselPop li[data-code]');
+    lis.forEach((li, i) => li.classList.toggle('act', i === psel.idx));
+    const a = lis[psel.idx]; if (a) a.scrollIntoView({ block: 'nearest' });
+  }
+  function pselPick(code){
+    const j = state.schedule.find(v => v.id === psel.jobId); pselClose(); if (!j) return;
+    if (j.code !== code) { j.code = code; if (!hasVal(j.meters)) copyLastRate(j); save(); render(); }
+    const b = document.querySelector(`#sched .psel[data-psel="${CSS.escape(j.id)}"]`); if (b) b.focus();
+  }
+  function pselClose(){
+    const pop = document.getElementById('pselPop'); if (pop) pop.style.display = 'none';
+    if (psel) { psel.btn.classList.remove('open'); psel.btn.setAttribute('aria-expanded', 'false'); }
+    psel = null;
+  }
+  document.addEventListener('pointerdown', e => { if (psel && !e.target.closest('#pselPop') && e.target.closest('.psel') !== psel.btn) pselClose(); }, true);
+  window.addEventListener('resize', () => pselPlace());
+  window.addEventListener('scroll', e => { if (psel && !(e.target.closest && e.target.closest('#pselPop'))) pselPlace(); }, true);
+  window.addEventListener('hashchange', () => pselClose());
+
   // 作業を追加：開始は「未定」。品番はマスターの先頭、流動メーター数は同じ品番の直近の値
   function addJobTo(lineId){
     const p = state.products.find(v => canRun(v, lineId));   // そのラインで流せる最初の品番（v0.15.0.0）
@@ -2291,6 +2400,10 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
   }
 
   const schedCard = document.getElementById('schedCard');
+  schedCard.addEventListener('keydown', e => {
+    const b = e.target.closest && e.target.closest('.psel'); if (!b || psel) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); pselOpen(b); }
+  });
   schedCard.addEventListener('change', e => {
     const el = e.target;
     if (el.dataset.line){ const l = state.lines.find(v => v.id === el.dataset.line); if (l) l.name = el.value.trim() || l.name; save(); render(); return; }
@@ -2305,6 +2418,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
   });
   schedCard.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.psel) { if (psel && psel.btn === b) pselClose(); else pselOpen(b); return; }   // 品番の選択（検索つき）
     if (b.id === 'addLine'){
       const n = state.lines.length;
       const name = 'ライン' + (n < 26 ? String.fromCharCode(65 + n) : n + 1);
