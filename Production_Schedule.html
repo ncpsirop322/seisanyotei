@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="0.17.0.1">
+<meta name="version" content="0.18.0.0">
 <title>生産スケジュール</title>
 <style>
 /* ---- Material Design 3 風トークン ---- */
@@ -330,6 +330,17 @@ body.g-grabbing .jtrash{border-color:var(--critical);color:var(--critical)}
 .jcard.g-dragging{opacity:.3}
 .jcard.g-press{border-color:var(--text-primary)}
 #stockTbl select{max-width:150px}
+/* すぐ追加（v0.18.0.0） */
+.qstock{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px}
+.qstock:empty{display:none}
+.qs-lbl{display:inline-flex;align-items:center;gap:2px;font-size:12px;font-weight:600;color:var(--text-secondary);margin-right:2px}
+.qs-lbl svg{width:16px;height:16px;fill:currentColor}
+.qs-btn{display:inline-flex;align-items:center;gap:2px;height:34px;padding:0 12px 0 10px;border:1px solid var(--outline);border-radius:17px;background:var(--surface-1);color:var(--text-primary);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
+.qs-btn:hover{background:var(--state);border-color:var(--primary)}
+.qs-btn b{font-weight:600}
+.qs-btn .qs-pl{margin-left:6px;font-size:12px;color:var(--text-secondary)}
+.touch .qs-btn{height:44px;padding:0 16px 0 12px;font-size:15px;border-radius:22px}
+.touch .qs-btn .qs-pl{font-size:13px}
 #stockTbl td.when{min-width:120px}
 .touch #stockTbl select{max-width:120px}
 .touch #stockTbl input[type=number]{width:70px}
@@ -673,6 +684,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
   <section class="card" id="stockCard">
     <div class="card-head"><h2>材料の在庫（端数）</h2><span class="count" id="stockCount"></span></div>
     <div id="stockAlerts"></div>
+    <div class="qstock" id="qStock"></div>
     <div class="tablewrap">
       <table id="stockTbl"><thead></thead><tbody></tbody></table>
     </div>
@@ -681,6 +693,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     </div>
     <div class="hint"><ul>
       <li>作ったロットの使い残し（端数）を、材料・作成場所・作成日時・量で入力します。</li>
+      <li><b>すぐ追加</b>：表の上のボタン（材料・作成場所の組み合わせ）を押すと、その材料・場所で1行追加します。作成日時は今、量は<b>1ロットの量</b>が入るので、使い残した量に直してください。ボタンは製品マスターの材料と流せるラインから自動で作ります。</li>
       <li>材料作成計画では、同じ作成場所・同じ材料の在庫を<b>新しいロットより先に</b>使います（使えるようになった順＝作成日時＋静置時間の早い順。使用期限内だけ）。足りない分だけ新しいロットを作ります。</li>
       <li>使い始め ＝ 作成日時 ＋ 静置時間、使用期限 ＝ 使い始め ＋ 使用期限（日）。期限までに使い切れない分は「廃棄」と表示します。</li>
       <li>「計画での使用」は計算上の予定です。実際に使い終わったら、量を減らすか行を削除してください（自動では消えません）。</li>
@@ -736,7 +749,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
 
 <script>
 (() => {
-  const APP_VERSION = '0.17.0.1';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
+  const APP_VERSION = '0.18.0.0';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
   document.getElementById('appVer').textContent = 'v' + APP_VERSION;
   const UNITS = {
     hour:  { label: '時', long: '時間', per: '1時間' },
@@ -1181,8 +1194,32 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
       <td><button class="icon-btn danger" data-sdel="${i}" title="削除" aria-label="削除">${icon('del')}</button></td></tr>`;
     }).join('') : `<tr><td colspan="8" class="empty">在庫はありません。「在庫を追加」から登録してください</td></tr>`;
     document.getElementById('stockCount').textContent = `${state.stock.length} 件`;
+    // すぐ追加（v0.18.0.0）：品番の材料 × その品番を流せるラインの作成場所 の組み合わせを、押すだけで1行追加できるボタンにする
+    const qs = stockCombos(groups);
+    document.getElementById('qStock').innerHTML = qs.length
+      ? `<span class="qs-lbl">${icon('add')}すぐ追加</span>` + qs.map(c => `<button type="button" class="qs-btn" data-qm="${esc(c.m.code)}" data-qp="${esc(c.g.key)}" title="${esc(`${mName(c.m)}（${c.m.code}）・${c.g.name}\n押すと、この材料・作成場所で在庫を1行追加します（作成日時＝今、量＝1ロット ${fmtQty(Number(c.m.lotSize) || 0, c.m)}）`)}"><span class="pdot mdot" style="background:${matColor(c.m)}"></span><b>${esc(mName(c.m))}</b><span class="qs-pl">${esc(c.g.name)}</span></button>`).join('')
+      : '';
     document.getElementById('stockAlerts').innerHTML = alerts.length ? `<div class="alertbox" role="alert">${icon('warn')}<div><h3>在庫の確認が必要です（${alerts.length} 件）</h3><ul>${alerts.map(a => `<li>${a}</li>`).join('')}</ul></div></div>` : '';
   }
+  // 材料 × 作成場所の組み合わせ（製品マスターの材料と流せるラインから。材料マスターの順 → 場所の順）
+  function stockCombos(groups){
+    const seen = new Set();
+    state.products.forEach(p => { if (!p.matCode) return; state.lines.forEach(l => { if (canRun(p, l.id)) seen.add(p.matCode + '|' + placeKeyOf(l)); }); });
+    const out = [];
+    state.materials.forEach(m => groups.forEach(g => { if (seen.has(m.code + '|' + g.key)) out.push({ m, g }); }));
+    return out;
+  }
+  // 在庫を1行追加：作成日時＝今（10分単位で切り捨て）、量＝その材料の1ロットの量（v0.18.0.0）
+  function addStockRow(matCode, place){
+    const now = new Date(); now.setMinutes(Math.floor(now.getMinutes() / 10) * 10, 0, 0);
+    const m = materialByCode(matCode), lot = m && Number(m.lotSize) > 0 ? Number(m.lotSize) : '';
+    state.stock.push({ id: uid('S'), matCode, place, made: toLocalInput(now), qty: lot });
+    save(); render();
+    const inp = stockBody.querySelector('tr:last-child input[data-sf="qty"]'); if (inp) { inp.focus(); inp.select(); }
+  }
+  document.getElementById('qStock').addEventListener('click', e => {
+    const b = e.target.closest('[data-qm]'); if (b) addStockRow(b.dataset.qm, b.dataset.qp);
+  });
   const stockBody = document.querySelector('#stockTbl tbody');
   stockBody.addEventListener('change', e => {
     const tr = e.target.closest('tr[data-i]'), f = e.target.dataset.sf; if (!tr || !f) return;
@@ -1197,11 +1234,8 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     state.stock.splice(+b.dataset.sdel, 1); save(); render();
   });
   document.getElementById('addStock').addEventListener('click', () => {
-    const last = state.stock[state.stock.length - 1], now = new Date(); now.setMinutes(Math.floor(now.getMinutes() / 10) * 10, 0, 0);
-    const g = matGroups()[0];
-    state.stock.push({ id: uid('S'), matCode: last ? last.matCode : (state.materials[0] || {}).code || '', place: last ? last.place : g ? g.key : '', made: toLocalInput(now), qty: '' });
-    save(); render();
-    const inp = stockBody.querySelector('tr:last-child input[data-sf="qty"]'); if (inp) inp.focus();
+    const last = state.stock[state.stock.length - 1], g = matGroups()[0];
+    addStockRow(last ? last.matCode : (state.materials[0] || {}).code || '', last ? last.place : g ? g.key : '');
   });
 
   const matBody = document.querySelector('#materials tbody');
