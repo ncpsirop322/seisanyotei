@@ -1,7 +1,7 @@
 # CLAUDE.md — 生産スケジュール（Production_Schedule）引継ぎ
 
 > このファイルは Claude Code が作業開始時に読み込む、プロジェクトの引継ぎ資料です。
-> 2026-12-08 時点（アプリ v0.19.0.0）。ここに書いた運用ルールを守って作業してください。
+> 2026-12-08 時点（アプリ v0.20.0.0）。ここに書いた運用ルールを守って作業してください。
 
 ---
 
@@ -48,7 +48,7 @@
   - ビルド：計算や動きが変わる仕様変更・不具合修正
   - リビジョン：見た目・文言・サンプル値など、計算や動きが変わらない修正
   - ある桁を上げたら、右の桁は 0 に戻す
-- 版番号は `Production_Schedule.html` の `const APP_VERSION` と `<meta name="version">` の両方に書く（画面右上に `v0.19.0.0` の形で表示）。
+- 版番号は `Production_Schedule.html` の `const APP_VERSION` と `<meta name="version">` の両方に書く（画面右上に `v0.20.0.0` の形で表示）。
 - 変更ごとに必ず：版番号、`versions/` のコピー3点、`CHANGELOG.md`、`作業ログ.md`、`docs/02_設計仕様.md` を更新する。
 
 ---
@@ -84,7 +84,7 @@ python3 tools/release.py --version 0.8.0.4 --title "○○を△△に" --notes 
 
 ---
 
-## 4. 現在の仕様（v0.19.0.0）
+## 4. 現在の仕様（v0.20.0.0）
 
 詳細は `docs/02_設計仕様.md`。要点：
 
@@ -105,7 +105,7 @@ python3 tools/release.py --version 0.8.0.4 --title "○○を△△に" --notes 
 ### 4.3 材料作成計画
 - **マスターの並べ替え**（v0.14.0.0）：製品マスター・材料マスターの行の左のつまみ（⋮⋮）をドラッグして順番を入れ替える（プレイリスト風。キーボードは↑↓）。配列の順のまま保存、選択欄・凡例などもこの順。
 - **削除の確認**（v0.14.1.0）：マスターの削除ボタンで確認ダイアログ（`askConfirm()`、`<dialog>`）。使っている作業・在庫の件数を赤字で知らせる。最初のフォーカスはキャンセル。
-- 材料マスター：材料コード、材料名、単位（kg/g）、1ロットの量、静置時間（なし／分／時間）、使用期限（日、**静置終了から**）、**色**（最初の色はその材料を使う品番の色）。品番は製品マスターで材料を1つ選び、**1m当たり材料使用量（kg/m）**を設定。
+- 材料マスター：材料コード、材料名、単位（kg/g）、1ロットの量、静置時間（なし／分／時間）、使用期限（日、**静置終了から**）、**色**（最初の色はその材料を使う品番の色。**2つ目の色**も付けられる。v0.20.0.0）。品番は製品マスターで材料を1つ選び、**1m当たり材料使用量（kg/m）**を設定。
 - 材料使用量 ＝ 流動メーター数 × 1m当たり使用量。ロットは**作成場所 × 材料**ごとに時間順・先入れ先出しで割り当て、余りは同じ場所の次の作業へ持ち越し、期限切れは廃棄。作成する時間帯 ＝［最後に使う時刻 − 期限 − 静置, 最初に使う時刻 − 静置］。
 - **作成場所**：ラインごとに場所名を入力（空欄＝単独、同じ名前のラインはロットを共有。例：ラインB・C）。
 - **在庫（端数）**（v0.12.0.0）：材料・作成場所・作成日時・量を入力（`state.stock`）。同じ場所・材料の在庫を**新しいロットより先に**使う（使い始め＝作成＋静置の早い順、期限内）。使い切れない分は廃棄、使い終わったら手で削除。#未定 には使わない。表の上の**すぐ追加**（材料×作成場所のボタン。品番の材料と流せるラインから自動）で1行追加、量の初期値は1ロットの量（v0.18.0.0）。
@@ -118,8 +118,8 @@ python3 tools/release.py --version 0.8.0.4 --title "○○を△△に" --notes 
 
 ### 4.4 データ
 - localStorage キー **`product-leadtime-dashboard-v2`**（v1 は読まない）、テーマは `product-leadtime-dashboard-v1-theme`。
-- `state`：`products[{code,name,mpm,color,color2,refill,refillUnit,matCode,usage,lines}]`、`materials[{code,name,unit,lotSize,rest,restUnit,shelf,color}]`、`lines[{id,name,place}]`、`schedule[{id,lineId,code,meters,start}]`、`gScale`、`gAnchor`、`matView`、`boardWeek`、`lotPlan`、`lotKeyVer`、`lotLost`、`stock[{id,matCode,place,made,qty}]`、`dayStart`、`halfLines`、`matColorFromProduct` ほか旧機能の名残（`settings`、`unit`）。
-- `load()` の移行処理一覧は設計仕様書 §4.2（手順1〜22。18 は `load()` でなく最初の材料計算時に `syncLotPlan()` で行う）。CSV：製品マスター・材料マスターそれぞれ書き出し／読み込み（UTF-8／Shift_JIS、見出しの列名で判定）。
+- `state`：`products[{code,name,mpm,color,color2,refill,refillUnit,matCode,usage,lines}]`、`materials[{code,name,unit,lotSize,rest,restUnit,shelf,color,color2}]`、`lines[{id,name,place}]`、`schedule[{id,lineId,code,meters,start}]`、`gScale`、`gAnchor`、`matView`、`boardWeek`、`lotPlan`、`lotKeyVer`、`lotLost`、`stock[{id,matCode,place,made,qty}]`、`dayStart`、`halfLines`、`matColorFromProduct` ほか旧機能の名残（`settings`、`unit`）。
+- `load()` の移行処理一覧は設計仕様書 §4.2（手順1〜23。18 は `load()` でなく最初の材料計算時に `syncLotPlan()` で行う）。CSV：製品マスター・材料マスターそれぞれ書き出し／読み込み（UTF-8／Shift_JIS、見出しの列名で判定）。
 
 ---
 
@@ -142,7 +142,7 @@ python3 tools/release.py --version 0.8.0.4 --title "○○を△△に" --notes 
 | タブレット | 一般的なタブレットの横向き、すべての作業をタブレットでも行う。作業一覧は表のまま大きく（案A） |
 | 表示の優先（すべての画面） | **品番（製品名）をコード（P-001）より優先**（名前を先・大きく、コードは後ろに小さく）。材料も名前優先。材料は**ロットを量（kg/g）より優先**。新しい画面を作るときもこの順にする（`pName`・`pLab`・`mName`・`mLab`・`optLabel`。v0.14.1.3） |
 | 流せるライン | 品番ごとにラインを選ぶ（ラインのグループ案は不採用）。流せないラインには置けない（エラー表示で置ける案は不採用）。例：ラインAの品番はAのみ、ラインBの品番はB・C |
-| 品番の色 | 1つの品番に2色まで（`color2`、空＝1色）。バー・カードは下の帯、点は斜めに半分ずつ（`pDot`・`pBand`）。材料マスターの色は1色のまま |
+| 品番の色 | 1つの品番に2色まで（`color2`、空＝1色）。バー・カードは下の帯、点は斜めに半分ずつ（`pDot`・`pBand`）。材料も2色まで（v0.20.0.0。`color2`、`mDot`・`mBand`。ユーザーが一度「品番だけ」と言った後に「材料にも追加」） |
 | 端末間のデータ共有 | 今は不要（将来はサーバーに保存用APIを置く案①を推奨と説明済み）。全データのバックアップ機能も今は不要 |
 
 ---
