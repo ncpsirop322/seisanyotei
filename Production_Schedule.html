@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="0.15.0.0">
+<meta name="version" content="0.16.0.0">
 <title>生産スケジュール</title>
 <style>
 /* ---- Material Design 3 風トークン ---- */
@@ -312,6 +312,16 @@ body.g-grabbing,body.g-grabbing *{cursor:grabbing!important}
 .jtray{display:flex;flex-wrap:wrap;gap:8px;min-height:62px;padding:8px;margin-bottom:10px;border:2px dashed var(--border);border-radius:12px;align-content:flex-start;transition:background .12s,box-shadow .12s}
 .jtray.over{background:var(--accent-bg);box-shadow:inset 0 0 0 2px var(--primary)}
 .jtray .tray-empty{color:var(--text-muted);font-size:12px;align-self:center}
+/* ごみ箱（v0.16.0.0）：カード・バーを落とすと確認のあと削除 */
+.jtray-row{display:flex;gap:8px;align-items:stretch;margin-bottom:10px}
+.jtray-row .jtray{flex:1;min-width:0;margin-bottom:0}
+.jtrash{flex:none;width:110px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border:2px dashed var(--border);border-radius:12px;color:var(--text-muted);transition:background .12s,box-shadow .12s,color .12s,transform .12s}
+.jtrash .jt-ic svg{width:24px;height:24px}
+.jtrash b{font-size:13px;font-weight:600}
+.jtrash .jt-sub{font-size:10px}
+body.g-grabbing .jtrash{border-color:var(--critical);color:var(--critical)}
+.jtrash.over{background:var(--crit-bg);color:var(--critical);box-shadow:inset 0 0 0 2px var(--critical);transform:scale(1.04)}
+.touch .jtrash{width:120px}
 .jcard{display:flex;flex-direction:column;gap:1px;min-width:120px;padding:8px 12px;border-radius:10px;box-shadow:var(--e1);cursor:grab;line-height:1.35;border:2px solid transparent}
 .jcard b{font-size:14px;font-weight:600}
 .jcard .jc-m{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.25}
@@ -565,8 +575,9 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     </div>
     <div id="alerts"></div>
     <div class="legend"><span class="grange" id="gRange"></span><span style="flex:1"></span><span id="prodLegend" class="plegend"></span><span><i style="background:var(--critical)"></i>⚠ 同一ラインで時間帯が重複</span><span><b style="color:var(--text-primary)">▼</b> 補充タイミング</span></div>
-    <div class="jtray-head"><b>開始未定の作業</b><span class="count" id="jobTrayCount"></span><span class="sub2">カードをガントのラインに置くと、その位置が開始時刻になります（10分刻み）。ガントのバーは左右で時刻、上下でラインを変えられ、ここへ戻すと未定に戻ります。</span></div>
-    <div class="jtray" id="jobTray"></div>
+    <div class="jtray-head"><b>開始未定の作業</b><span class="count" id="jobTrayCount"></span><span class="sub2">カードをガントのラインに置くと、その位置が開始時刻になります（10分刻み）。ガントのバーは左右で時刻、上下でラインを変えられ、ここへ戻すと未定に戻ります。ごみ箱に落とすと削除（確認あり）。</span></div>
+    <div class="jtray-row"><div class="jtray" id="jobTray"></div>
+      <div class="jtrash" id="jobTrash" title="カードやガントのバーをここに落とすと、確認のあと作業を削除します"><span class="jt-ic"></span><b>ごみ箱</b><span class="jt-sub">ここに落とすと削除</span></div></div>
     <div class="gantt chart" id="gantt"></div>
     <div class="divider"></div>
     <div class="tablewrap">
@@ -701,7 +712,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
 
 <script>
 (() => {
-  const APP_VERSION = '0.15.0.0';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
+  const APP_VERSION = '0.16.0.0';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
   document.getElementById('appVer').textContent = 'v' + APP_VERSION;
   const UNITS = {
     hour:  { label: '時', long: '時間', per: '1時間' },
@@ -2063,9 +2074,12 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
       : '<span class="tray-empty">開始が未定の作業はありません（ガントのバーをここに置くと未定に戻せます）</span>') +
       (ng ? `<span class="tray-empty">ほかに品番・流動mが未入力の作業が ${ng} 件（作業一覧で入力すると、ここに出ます）</span>` : '');
   }
+  { const ic = document.querySelector('#jobTrash .jt-ic'); if (ic) ic.innerHTML = icon('del'); }
   function gTarget(cx, cy){
     const tray = document.getElementById('jobTray'), tr = tray.getBoundingClientRect();
     if (cx >= tr.left && cx <= tr.right && cy >= tr.top && cy <= tr.bottom) return { tray: true };
+    const tb = document.getElementById('jobTrash').getBoundingClientRect();   // ごみ箱（v0.16.0.0）
+    if (cx >= tb.left && cx <= tb.right && cy >= tb.top && cy <= tb.bottom) return { trash: true };
     const svg = document.querySelector('#gantt svg'); if (!svg || !gGeo) return null;
     const r = svg.getBoundingClientRect(), k = r.width / gGeo.W, py = (cy - r.top) / k; let px = (cx - r.left) / k;
     if (py < gGeo.padT - 40 || py > gGeo.H + 20) return null;        // 左右は目盛りの範囲の外でも置ける（端で時間軸を送る）
@@ -2104,18 +2118,19 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     if (d.ghost) { d.ghost.style.left = (d.x - d.dx) + 'px'; d.ghost.style.top = (d.y - d.dy) + 'px'; }
     const t = gTarget(d.x, d.y), tip = document.getElementById('tip'), svg = document.querySelector('#gantt svg');
     document.getElementById('jobTray').classList.toggle('over', !!(t && t.tray && d.kind === 'bar'));
+    document.getElementById('jobTrash').classList.toggle('over', !!(t && t.trash));
     gNoLanes(svg, x.p);
     let pv = svg && svg.querySelector('.g-prev-grp');
     d.drop = null;
     // 左右の端：時間軸を送る（端に近いほど速く）
     d.pdir = 0;
-    if (t && !t.tray && svg) {
+    if (t && !t.tray && !t.trash && svg) {
       const r = svg.getBoundingClientRect(), k = r.width / gGeo.W, px = (d.x - r.left) / k;
       const lo = gGeo.padL + G_EDGE, hi = gGeo.W - gGeo.padR - G_EDGE;
       if (px < lo) { d.pdir = -1; d.pspd = Math.min(1, (lo - px) / G_EDGE); }
       else if (px > hi) { d.pdir = 1; d.pspd = Math.min(1, (px - hi) / G_EDGE); }
     }
-    if (t && !t.tray) {
+    if (t && !t.tray && !t.trash) {
       const dur = x.min * 60e3;
       const st = d.kind === 'bar' ? gSnap(+x.s + (d.x - d.x0) / t.k * t.msPerPx + (gPan - d.pan0)) : gSnap(gGeo.t0 + (t.px - gGeo.padL) * t.msPerPx);
       const line = state.lines[t.li];
@@ -2137,6 +2152,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     } else {
       if (pv) pv.remove();
       if (t && t.tray && d.kind === 'bar') { d.drop = { tray: true }; tip.innerHTML = '<b>開始を未定に戻す</b>'; }
+      else if (t && t.trash) { d.drop = { trash: true }; tip.innerHTML = `<b>${esc(pName(x.p))} を削除</b><span class="k">離すと確認が出ます</span>`; }
       else tip.innerHTML = '<b>ここには置けません</b>';
     }
     tip.classList.remove('g-tip'); tip.style.display = 'block';   // ドラッグ中は小さい表示のまま
@@ -2150,6 +2166,16 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'g-no-grp');
     g.innerHTML = state.lines.map((l, i) => canRun(p, l.id) ? '' : `<rect class="g-nolane" x="${gGeo.padL}" y="${gGeo.padT + i*gGeo.laneH + 6}" width="${gGeo.W-gGeo.padL-gGeo.padR}" height="${gGeo.laneH-12}" rx="6"/><text class="g-nolbl" x="${gGeo.padL + 12}" y="${gGeo.padT + i*gGeo.laneH + 28}">この品番は流せません</text>`).join('');
     svg.appendChild(g);
+  }
+  // ごみ箱に落とした作業を、確認のあと削除する（v0.16.0.0）
+  async function confirmDelJob(j){
+    const p = productByCode(j.code), x = computeJobs().jobs.find(v => v.j.id === j.id);
+    const ok = await askConfirm({ title: '作業を削除しますか？',
+      lines: [`${lineName(j.lineId)}　${p ? `${pName(p)}（${p.code}）` : (j.code || '（品番なし）')}${hasVal(j.meters) ? `　流動 ${fmt(j.meters)} m` : ''}`,
+        x && x.valid ? `時間：${fmtSpan(x.s, x.e)}` : '開始：未定',
+        '作業一覧からも消えます。元に戻すことはできません。'] });
+    if (!ok) return;
+    state.schedule = state.schedule.filter(v => v.id !== j.id); save(); render();
   }
   function gPanStep(){
     const d = gDrag; if (!d) return;
@@ -2171,7 +2197,9 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     gClickBlock = Date.now();
     document.getElementById('tip').style.display = 'none';
     document.getElementById('jobTray').classList.remove('over');
+    document.getElementById('jobTrash').classList.remove('over');
     const j = state.schedule.find(v => v.id === d.id);
+    if (apply && j && d.drop && d.drop.trash) { render(); confirmDelJob(j); return; }   // ごみ箱：確認してから削除
     if (apply && j && d.drop) {
       if (d.drop.tray) j.start = '';
       else {
