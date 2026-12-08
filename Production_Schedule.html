@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="0.17.0.0">
+<meta name="version" content="0.17.0.1">
 <title>生産スケジュール</title>
 <style>
 /* ---- Material Design 3 風トークン ---- */
@@ -736,7 +736,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
 
 <script>
 (() => {
-  const APP_VERSION = '0.17.0.0';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
+  const APP_VERSION = '0.17.0.1';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
   document.getElementById('appVer').textContent = 'v' + APP_VERSION;
   const UNITS = {
     hour:  { label: '時', long: '時間', per: '1時間' },
@@ -1496,8 +1496,12 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
   const fmtQty = (v, m) => m && m.unit === 'kg' && v > 0 && v < 1 ? `${fmt(v * 1000)} g` : `${fmt(v)} ${m && m.unit === 'g' ? 'g' : 'kg'}`;
   const lotLabel = L => L.tbd ? `#未定${L.no}` : `#${L.no}`;
   const allLots = p => [...p.lots, ...(p.tbdLots || [])];
-  const lotRange = nos => { if (!nos.length) return ''; const a = nos.slice().sort((p, q) => p - q);
-    return a.length > 1 && a[a.length - 1] - a[0] === a.length - 1 ? `#${a[0]}〜#${a[a.length - 1]}` : a.map(n => '#' + n).join('、'); };
+  // ロット番号を短く：続いた番号は「#1〜#3」、とびとびは「#1、#4〜#6」
+  const lotRuns = nos => { const a = [...new Set(nos)].sort((p, q) => p - q), r = [];
+    a.forEach(n => { const last = r[r.length - 1]; if (last && n === last[1] + 1) last[1] = n; else r.push([n, n]); }); return r; };
+  const lotRange = nos => lotRuns(nos).map(([a, b]) => a === b ? `#${a}` : `#${a}〜#${b}`).join('、');
+  // 開始未定のロット：「#未定1〜7」（増えても1行に収まるように。v0.17.0.1）
+  const tbdRange = nos => lotRuns(nos).map(([a, b]) => a === b ? `#未定${a}` : `#未定${a}〜${b}`).join('、');
 
   function renderMatPlan(mat){
     const { plans, groups } = mat;
@@ -1856,7 +1860,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
       const v = mat.byJob.get(x.j.id);
       // ロットを量より先に（v0.14.1.3）：1行目＝材料名＋ロット、2行目＝量（小さく）
       if (x.tbd && v && !v.err) return `<span class="pdot mdot" style="background:${matColor(v.m)}"></span><b>${esc(mName(v.m))}</b><br>` +
-        (v.plan.lot > 0 ? `<b class="lotb">${v.lots.map(n => `<span class="nw">#未定${n}</span>`).join('、')}</b>` : '<span class="sub2" style="color:var(--critical)">ロット量未設定</span>') + `<br><span class="sub2 nw">${fmtQty(v.use, v.m)}</span>`;
+        (v.plan.lot > 0 ? `<b class="lotb">${tbdRange(v.lots).split('、').map(t => `<span class="nw">${t}</span>`).join('、')}</b>` : '<span class="sub2" style="color:var(--critical)">ロット量未設定</span>') + `<br><span class="sub2 nw">${fmtQty(v.use, v.m)}</span>`;
       if (!x.valid) return '—';
       if (!v) return '<span class="ro">—</span>';
       if (v.err) return `<span class="sub2" style="color:var(--critical)">${esc(v.err)}</span>`;
