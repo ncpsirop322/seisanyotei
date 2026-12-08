@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="0.20.0.0">
+<meta name="version" content="0.20.0.1">
 <title>生産スケジュール</title>
 <style>
 /* ---- Material Design 3 風トークン ---- */
@@ -313,6 +313,12 @@ body.g-grabbing,body.g-grabbing *{cursor:grabbing!important}
 .jtray-head .sub2{font-size:12px;color:var(--text-secondary)}
 .jtray{display:flex;flex-wrap:wrap;gap:8px;min-height:62px;padding:8px;margin-bottom:10px;border:2px dashed var(--border);border-radius:12px;align-content:flex-start;transition:background .12s,box-shadow .12s}
 .jtray.over{background:var(--accent-bg);box-shadow:inset 0 0 0 2px var(--primary)}
+.jt-grp{flex-basis:100%;display:flex;align-items:flex-start;gap:10px}
+.jt-grp + .jt-grp{padding-top:8px;border-top:1px solid var(--border)}
+.jt-lbl{flex:none;width:78px;display:flex;flex-direction:column;gap:1px;padding-top:6px}
+.jt-lbl b{font-size:13px;font-weight:600}
+.jt-lbl span{font-size:11px;color:var(--text-secondary)}
+.jt-cards{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:8px}
 .jtray .tray-empty{color:var(--text-muted);font-size:12px;align-self:center}
 /* ごみ箱（v0.16.0.0）：カード・バーを落とすと確認のあと削除 */
 .jtray-row{display:flex;gap:8px;align-items:stretch;margin-bottom:10px}
@@ -762,7 +768,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
 
 <script>
 (() => {
-  const APP_VERSION = '0.20.0.0';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
+  const APP_VERSION = '0.20.0.1';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
   document.getElementById('appVer').textContent = 'v' + APP_VERSION;
   const UNITS = {
     hour:  { label: '時', long: '時間', per: '1時間' },
@@ -2171,8 +2177,11 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
   function renderJobTray(jobs){
     const list = jobs.filter(x => x.tbd && x.ready), ng = jobs.filter(x => x.tbd && !x.ready).length;
     document.getElementById('jobTrayCount').textContent = `${list.length} 件`;
-    document.getElementById('jobTray').innerHTML = (list.length ? list.map(x => { const c = colorOf(x.p);
-      return `<div class="jcard" data-jid="${esc(x.j.id)}" style="background:${pBand(x.p)};color:${inkFor(c)}" title="${esc(`${pName(x.p)}（${x.p.code}）\n流動 ${fmt(x.rate.meters)} m ／ ${lineName(x.j.lineId)}`)}"><b>${esc(pName(x.p))}</b><span class="jc-m">${fmt(x.rate.meters)}<small>m</small></span><span class="jc-line">${esc(lineName(x.j.lineId))}</span></div>`; }).join('')   // カード：品番・流動メーター数（大きく）・ライン（小さく）。時間は出さない（v0.14.1.4）
+    // 置き場はラインごとの段に分ける（v0.20.0.1）：未定の作業があるラインだけ、ラインの並び順に
+    const card = x => { const c = colorOf(x.p);
+      return `<div class="jcard" data-jid="${esc(x.j.id)}" style="background:${pBand(x.p)};color:${inkFor(c)}" title="${esc(`${pName(x.p)}（${x.p.code}）\n流動 ${fmt(x.rate.meters)} m ／ ${lineName(x.j.lineId)}`)}"><b>${esc(pName(x.p))}</b><span class="jc-m">${fmt(x.rate.meters)}<small>m</small></span><span class="jc-line">${esc(lineName(x.j.lineId))}</span></div>`; };   // カード：品番・流動メーター数（大きく）・ライン（小さく）。時間は出さない（v0.14.1.4）
+    document.getElementById('jobTray').innerHTML = (list.length
+      ? state.lines.map(l => { const lj = list.filter(x => x.j.lineId === l.id); return lj.length ? `<div class="jt-grp" data-tline="${esc(l.id)}"><div class="jt-lbl"><b>${esc(l.name)}</b><span>${lj.length} 件</span></div><div class="jt-cards">${lj.map(card).join('')}</div></div>` : ''; }).join('')
       : '<span class="tray-empty">開始が未定の作業はありません（ガントのバーをここに置くと未定に戻せます）</span>') +
       (ng ? `<span class="tray-empty">ほかに品番・流動mが未入力の作業が ${ng} 件（作業一覧で入力すると、ここに出ます）</span>` : '');
   }
