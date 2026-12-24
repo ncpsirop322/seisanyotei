@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="0.20.0.3">
+<meta name="version" content="0.21.0.0">
 <title>生産スケジュール</title>
 <style>
 /* ---- Material Design 3 風トークン ---- */
@@ -648,7 +648,6 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     </div>
     <div class="row-actions">
       <button class="btn primary" id="addJob"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>作業を追加</button>
-      <button class="btn" id="packJobs" title="各ラインの作業を開始時刻順に、前の作業の終了直後へ詰め直して重複を解消します"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h2V3c-1.1 0-2 .9-2 2zm0 8h2v-2H3v2zm4 8h2v-2H7v2zM3 9h2V7H3v2zm10-6h-2v2h2V3zm6 0v2h2c0-1.1-.9-2-2-2zM5 21v-2H3c0 1.1.9 2 2 2zm-2-4h2v-2H3v2zM9 3H7v2h2V3zm2 18h2v-2h-2v2zm8-8h2v-2h-2v2zm0 8c1.1 0 2-.9 2-2h-2v2zm0-12h2V7h-2v2zm0 8h2v-2h-2v2zm-4 4h2v-2h-2v2zm0-16h2V3h-2v2zM7 17h10V7H7v10z"/></svg>重複を解消（前詰め）</button>
     </div>
     <div class="hint"><ul>
       <li>終了時刻 ＝ 開始 ＋ 流動メーター数 ÷ 1分当たりメーター数。24時間連続で計算します（稼働時間・曜日の制限なし）。</li>
@@ -744,8 +743,6 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
       <button class="btn primary" id="addRow"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>製品を追加</button>
       <button class="btn" id="exportCsv"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>CSVエクスポート</button>
       <label class="btn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z"/></svg>CSVインポート<input type="file" id="importCsv" accept=".csv,text/csv" hidden></label>
-      <span style="flex:1"></span>
-      <button class="btn text danger" id="resetData"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>サンプルに戻す</button>
     </div>
     <div class="hint">CSV形式：製品コード,製品名,1分当たりメーター数(m/分),補充間隔,補充単位(分/時間),色(#RRGGBB),材料コード,1m当たり材料使用量(kg/m),流せるライン(ライン名を「・」区切り。空欄＝すべて),色2(#RRGGBB。空欄＝1色)　／　補充間隔＝稼働時間がこの長さに達するごとに補充（0は補充なし）　／　編集内容はこのブラウザに自動保存されます。</div>
   </section>
@@ -777,7 +774,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
 
 <script>
 (() => {
-  const APP_VERSION = '0.20.0.3';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
+  const APP_VERSION = '0.21.0.0';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
   document.getElementById('appVer').textContent = 'v' + APP_VERSION;
   const UNITS = {
     hour:  { label: '時', long: '時間', per: '1時間' },
@@ -1043,9 +1040,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     save(); render();
     const inputs = tbody.querySelectorAll('tr:last-child input[data-f="name"]'); if (inputs[0]) inputs[0].select();
   });
-  document.getElementById('resetData').addEventListener('click', () => {
-    state = JSON.parse(JSON.stringify(SAMPLE)); save(); render();
-  });
+  // 「サンプルに戻す」ボタンは削除（v0.21.0.0、ユーザー指示）
 
   // CSV
   const UNIT_FROM_LABEL = { '分':'min','min':'min','時間':'hour','時':'hour','h':'hour','hour':'hour','日':'day','d':'day','day':'day' };
@@ -2566,18 +2561,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
       if (best) addJobTo(best.l.id);
       return;
     }
-    if (b.id === 'packJobs'){
-      const { jobs } = computeJobs();
-      state.lines.forEach(l => {
-        let cursor = null;
-        jobs.filter(x => x.valid && x.j.lineId === l.id).forEach(x => {
-          let s = x.s; if (cursor && s < cursor) s = cursor;
-          x.j.start = toLocalInput(s);
-          cursor = addWork(s, x.min);
-        });
-      });
-      save(); render(); return;
-    }
+    // 「重複を解消」（前詰め）ボタンは削除（v0.21.0.0、ユーザー指示）
   });
 
   let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 120); });
