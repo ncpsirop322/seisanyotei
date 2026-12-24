@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="0.20.0.2">
+<meta name="version" content="0.20.0.3">
 <title>生産スケジュール</title>
 <style>
 /* ---- Material Design 3 風トークン ---- */
@@ -513,6 +513,15 @@ tr.row-drag .drag-h{color:var(--on-primary-container)}
 .touch .sw2-x{width:20px;height:20px;top:-7px;right:-7px}
 .g-band{pointer-events:none}
 .plegend{display:inline-flex;gap:12px;flex-wrap:wrap}
+/* ガントの品番の凡例（v0.20.0.3）：1行に収まる分だけ出し、残りは「+n」にまとめる。押すと全部（折り返して）出す */
+#prodLegend{flex:1 1 0;min-width:120px;flex-wrap:nowrap;overflow:hidden;align-items:center}
+#prodLegend > :first-child{margin-left:auto}
+#prodLegend > span{white-space:nowrap;flex:none}
+#prodLegend.open{flex:1 1 100%;order:9;flex-wrap:wrap;overflow:visible;row-gap:6px;padding:8px 10px;border:1px solid var(--border);border-radius:10px}
+#prodLegend.open > :first-child{margin-left:0}
+#prodLegend .pl-more{flex:none;height:22px;padding:0 9px;border:1px solid var(--outline);border-radius:11px;background:var(--surface-1);color:var(--text-primary);font:inherit;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+#prodLegend .pl-more:hover{background:var(--state);border-color:var(--primary)}
+.touch #prodLegend .pl-more{height:34px;padding:0 14px;border-radius:17px;font-size:14px}
 .row-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;align-items:center}
 .hint{color:var(--text-secondary);font-size:12px;margin-top:12px;line-height:1.7}
 #sched th,#sched td{padding:6px 5px}
@@ -628,7 +637,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
       </div>
     </div>
     <div id="alerts"></div>
-    <div class="legend"><span class="grange" id="gRange"></span><span style="flex:1"></span><span id="prodLegend" class="plegend"></span><span><i style="background:var(--critical)"></i>⚠ 同一ラインで時間帯が重複</span><span><b style="color:var(--text-primary)">▼</b> 補充タイミング</span></div>
+    <div class="legend"><span class="grange" id="gRange"></span><span id="prodLegend" class="plegend"></span><span><i style="background:var(--critical)"></i>⚠ 同一ラインで時間帯が重複</span><span><b style="color:var(--text-primary)">▼</b> 補充タイミング</span></div>
     <div class="jtray-head"><b>開始未定の作業</b><span class="count" id="jobTrayCount"></span><span class="sub2">カードをガントのラインに置くと、その位置が開始時刻になります（10分刻み）。ガントのバーは左右で時刻、上下でラインを変えられ、ここへ戻すと未定に戻ります。ごみ箱に落とすと削除（確認あり）。</span></div>
     <div class="jtray-row"><div class="jtray" id="jobTray"></div>
       <div class="jtrash" id="jobTrash" title="カードやガントのバーをここに落とすと、確認のあと作業を削除します"><span class="jt-ic"></span><b>ごみ箱</b><span class="jt-sub">ここに落とすと削除</span></div></div>
@@ -768,7 +777,7 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
 
 <script>
 (() => {
-  const APP_VERSION = '0.20.0.2';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
+  const APP_VERSION = '0.20.0.3';   // メジャー.マイナー.ビルド.リビジョン（<meta name="version"> と合わせる）
   document.getElementById('appVer').textContent = 'v' + APP_VERSION;
   const UNITS = {
     hour:  { label: '時', long: '時間', per: '1時間' },
@@ -1924,8 +1933,10 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     if (tbdN) al.innerHTML += `<div class="infobox">${icon('today')}<div>開始が<b>未定</b>の作業が ${tbdN} 件あります（${[...new Set(jobs.filter(x => x.tbd).map(x => lineName(x.j.lineId)))].map(esc).join('、')}）。ガント・重複には含めません（材料作成計画では「#未定」のロットとして数えます）。</div></div>`;
 
     const usedCodes = [...new Set(state.schedule.map(j => j.code))];
-    document.getElementById('prodLegend').innerHTML = state.products.filter(p => usedCodes.includes(p.code))
-      .map(p => `<span title="${esc(p.code)}"><i style="background:${pDot(p)}"></i>${esc(pName(p))}</span>`).join('');
+    const pl = document.getElementById('prodLegend'), plList = state.products.filter(p => usedCodes.includes(p.code));
+    pl.innerHTML = plList.map(p => `<span title="${esc(`${pName(p)}（${p.code}）`)}"><i style="background:${pDot(p)}"></i>${esc(pName(p))}</span>`).join('')
+      + `<button type="button" class="pl-more" hidden></button>`;
+    fitProdLegend();
     const mat = computeMaterials(jobs);
     syncLotPlan(mat.plans);
     lastMat = mat;
@@ -2003,6 +2014,27 @@ td .unit{font-size:11px;color:var(--text-secondary);margin-left:4px}
     document.title = pg === 'home' ? '生産スケジュール' : `${PAGES[pg]} | 生産スケジュール`;
     document.getElementById('tip').style.display = 'none';
   }
+  // ガントの品番の凡例を1行に収める（v0.20.0.3）：入らない品番は後ろから隠して「+n」にまとめる。「+n」で全部出す／「閉じる」で戻す
+  let plOpen = false;
+  function fitProdLegend(){
+    const pl = document.getElementById('prodLegend'), items = [...pl.querySelectorAll(':scope > span')], more = pl.querySelector('.pl-more');
+    if (!more) return;
+    items.forEach(e => e.hidden = false); more.hidden = true; pl.classList.toggle('open', plOpen);
+    if (plOpen) { more.hidden = false; more.textContent = '閉じる'; more.title = '品番の凡例を1行に戻す'; return; }
+    if (!pl.clientWidth || pl.scrollWidth <= pl.clientWidth) return;   // 見えていないとき・収まるときはそのまま
+    more.hidden = false;
+    let n = 0;
+    for (let i = items.length - 1; i >= 0 && pl.scrollWidth > pl.clientWidth; i--) {
+      items[i].hidden = true; n++; more.textContent = `+${n}`;
+    }
+    more.title = `ほかに ${n} 品番（押すとすべて表示）：` + items.filter(e => e.hidden).map(e => e.textContent).join('、');
+  }
+  document.getElementById('prodLegend').addEventListener('click', e => {
+    if (!e.target.closest('.pl-more')) return;
+    plOpen = !plOpen; fitProdLegend();
+  });
+  // 幅が変わったら（縦スクロールバーが出た・ページを切り替えた など）収め直す
+  if (window.ResizeObserver) { let plW = 0; new ResizeObserver(en => { const w = Math.round(en[0].contentRect.width); if (w !== plW) { plW = w; fitProdLegend(); } }).observe(document.getElementById('prodLegend').parentElement); }
   window.addEventListener('hashchange', () => { applyPage(); window.scrollTo(0, 0); render(); });   // ガントは表示中の幅で描き直す
   const addDays = (d, n) => { const r = new Date(d); r.setDate(r.getDate() + n); return r; };
   const ymd = d => `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
